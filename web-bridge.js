@@ -61,34 +61,62 @@
     });
   }
 
-  // ปุ่มตั้งค่า Supabase ลอยมุมขวาล่างสำหรับเครื่องใหม่
+  // หน้าต่างฟอร์มตั้งค่า Supabase Cloud (สลับแท็บไปก๊อปปี้คีย์มาวางได้ ไม่ปิดหนี)
   window.addEventListener('DOMContentLoaded', () => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.innerHTML = '☁️ Cloud';
-    btn.title = 'ตั้งค่าเชื่อมต่อ Supabase Cloud';
-    btn.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:9999;background:#0f766e;color:#fff;border:none;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,0.25);cursor:pointer;';
-    btn.onclick = () => {
+    btn.innerHTML = '☁️ ตั้งค่า Cloud';
+    btn.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:9998;background:#0f766e;color:#fff;border:none;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,0.3);cursor:pointer;';
+
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:14px;padding:20px;width:100%;max-width:440px;box-shadow:0 10px 25px rgba(0,0,0,0.3);font-family:sans-serif;">
+        <h3 style="color:#064e3b;margin:0 0 12px 0;font-size:16px;">☁️ ตั้งค่าเชื่อมต่อ Supabase Cloud</h3>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">1. Supabase Project URL:</label>
+          <input type="text" id="wb-inp-url" placeholder="https://supabase.co" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">2. Supabase Anon Public Key:</label>
+          <input type="text" id="wb-inp-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">3. รหัสสาขา (Resort ID):</label>
+          <input type="text" id="wb-inp-resort" value="WN_SUKHOTHAI" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="wb-btn-close" style="padding:8px 14px;border:none;border-radius:8px;background:#e2e8f0;font-weight:700;cursor:pointer;">ปิด</button>
+          <button type="button" id="wb-btn-save" style="padding:8px 18px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">💾 บันทึกการเชื่อมต่อ</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(btn);
+    document.body.appendChild(modal);
+
+    const openModal = () => {
       const cfg = getSbCfg();
-      const u = prompt('1. ใส่ Supabase Project URL:', cfg.url);
-      if (u === null) return;
-      const k = prompt('2. ใส่ Supabase Anon Public Key:', cfg.key);
-      if (k === null) return;
-      const r = prompt('3. ใส่รหัสสาขา (Resort ID):', cfg.resortId || 'WN_SUKHOTHAI');
-      if (r === null) return;
-      localStorage.setItem('wn_sb_url', u.trim());
-      localStorage.setItem('wn_sb_key', k.trim());
-      localStorage.setItem('wn_resort_id', r.trim() || 'WN_SUKHOTHAI');
+      document.getElementById('wb-inp-url').value = cfg.url;
+      document.getElementById('wb-inp-key').value = cfg.key;
+      document.getElementById('wb-inp-resort').value = cfg.resortId || 'WN_SUKHOTHAI';
+      modal.style.display = 'flex';
+    };
+
+    btn.onclick = openModal;
+    document.getElementById('wb-btn-close').onclick = () => { modal.style.display = 'none'; };
+    document.getElementById('wb-btn-save').onclick = () => {
+      localStorage.setItem('wn_sb_url', document.getElementById('wb-inp-url').value.trim());
+      localStorage.setItem('wn_sb_key', document.getElementById('wb-inp-key').value.trim());
+      localStorage.setItem('wn_resort_id', document.getElementById('wb-inp-resort').value.trim() || 'WN_SUKHOTHAI');
       alert('✅ บันทึกการตั้งค่า Cloud เรียบร้อย กำลังรีโหลดหน้าจอ...');
       location.reload();
     };
-    document.body.appendChild(btn);
 
     const cfg = getSbCfg();
-    if (!cfg.url || !cfg.key) {
-      setTimeout(() => btn.click(), 400);
-    }
+    if (!cfg.url || !cfg.key) openModal();
   });
+
 
   // สร้างอ็อบเจกต์ window.wnApi จำลองคำสั่งทั้งหมดของ Desktop
   window.wnApi = {
