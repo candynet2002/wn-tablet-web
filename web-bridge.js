@@ -175,11 +175,17 @@
         return {
           success: true,
           user: userObj,
+          currentUser: userObj,
           shift: activeShift,
+          currentShift: activeShift,
           activeShift: activeShift,
-          data: { user: userObj, shift: activeShift }
+          drawerShift: activeShift,
+          shiftInfo: activeShift,
+          drawer: activeShift,
+          data: { user: userObj, shift: activeShift, currentShift: activeShift }
         };
       }
+
       return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ใช้ staff/1234 หรือ ceo/9999)' };
     },
 
