@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WN-STAY Tablet Counter & CEO Cloud</title>
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 78px; }
+
+    /* Login Overlay */
+    .login-screen {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #064e3b, #0f766e);
+      display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 16px;
+    }
+    .login-box {
+      background: #fff; border-radius: 16px; padding: 24px; width: 100%; max-width: 380px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25); text-align: center;
+    }
+
+    /* Top Header */
+    .top-bar {
+      background: linear-gradient(135deg, #064e3b, #0f766e);
+      color: #fff; padding: 12px 16px; position: sticky; top: 0; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .top-bar h1 { font-size: 16px; font-weight: 700; }
+    .badge-btn { font-size: 11px; background: rgba(255,255,255,0.2); padding: 5px 10px; border-radius: 20px; border: none; color: #fff; cursor: pointer; font-weight: 600; }
+
+    /* Container & Cards */
+    .container { max-width: 1020px; margin: 0 auto; padding: 14px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 14px; }
+    .section-title { font-size: 15px; font-weight: 700; color: var(--primary-dark); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Summary Grid (CEO View) */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-box { background: #fff; border-radius: 12px; padding: 12px 14px; border-left: 5px solid var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
+
+    /* Room Grid (12 Rooms) */
+    .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+    .room-card {
+      border-radius: 12px; padding: 12px; border: 2px solid #cbd5e1; background: #fff;
+      cursor: pointer; transition: transform 0.12s; position: relative;
+    }
+    .room-card:active { transform: scale(0.97); }
+    .st-AVAILABLE { border-color: #16a34a; background: #f0fdf4; }
+    .st-OCCUPIED { border-color: #dc2626; background: #fef2f2; }
+    .st-RESERVED { border-color: #d97706; background: #fffbeb; }
+    .st-CLEANING { border-color: #2563eb; background: #eff6ff; }
+    .room-code { font-size: 18px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .room-type { font-size: 11px; color: #475569; margin: 2px 0 6px 0; }
+    .room-guest { font-size: 11.5px; font-weight: 600; color: #1e293b; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .room-status-pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 12px; color: #fff; }
+    .pill-AVAILABLE { background: #16a34a; }
+    .pill-OCCUPIED { background: #dc2626; }
+    .pill-RESERVED { background: #d97706; }
+    .pill-CLEANING { background: #2563eb; }
+    .timer-tag { font-size: 10.5px; font-weight: 700; color: #b91c1c; background: #fee2e2; padding: 2px 6px; border-radius: 6px; margin-top: 5px; display: inline-block; }
+
+    /* Form Controls */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 9px 11px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff;
+    }
+    .btn {
+      border: none; border-radius: 10px; padding: 11px 14px; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #cbd5e1;
+      display: flex; justify-content: space-around; padding: 8px 0; z-index: 100;
+    }
+    .nav-btn {
+      border: none; background: none; font-size: 11.5px; font-weight: 600; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 4px 10px;
+    }
+    .nav-btn.active { color: var(--primary); font-weight: 800; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.65); display: flex;
+      align-items: center; justify-content: center; z-index: 999; padding: 14px;
+    }
+    .modal-card { background: #fff; border-radius: 14px; width: 100%; max-width: 460px; padding: 18px; max-height: 92vh; overflow-y: auto; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- หน้าจอล็อกอินแยกสิทธิ์ Staff / CEO -->
+  <div id="login-overlay" class="login-screen">
+    <div class="login-box">
+      <div style="font-size:28px;margin-bottom:4px;">🏨</div>
+      <h2 style="color:#064e3b;font-size:19px;">วรรณา การ์เด้น รีสอร์ท</h2>
+      <p style="font-size:12px;color:#64748b;margin-bottom:16px;">เข้าสู่ระบบแท็บเล็ตเคาน์เตอร์ & ผู้บริหาร</p>
+      <div class="field" style="text-align:left;margin-bottom:10px;">
+        <label>ชื่อผู้ใช้ (staff หรือ ceo)</label>
+        <input type="text" id="login-user" placeholder="กรอกชื่อผู้ใช้" value="staff" />
+      </div>
+      <div class="field" style="text-align:left;margin-bottom:16px;">
+        <label>รหัสผ่าน</label>
+        <input type="password" id="login-pass" placeholder="••••" value="1234" />
+      </div>
+      <button type="button" id="btn-do-login" class="btn btn-primary" style="font-size:15px;">🔐 เข้าสู่ระบบ</button>
+      <div style="font-size:11px;color:#64748b;margin-top:12px;">
+        พนักงาน: <b>staff / 1234</b> &nbsp;|&nbsp; ผู้บริหาร: <b>ceo / 9999</b>
+      </div>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div>
+      <h1>วรรณา การ์เด้น รีสอร์ท</h1>
+      <div id="user-role-badge" style="font-size:11px;opacity:0.9;">ผู้ใช้งาน: -</div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button type="button" id="btn-refresh-cloud" class="badge-btn">🔄 ซิงก์</button>
+      <button type="button" id="btn-logout" class="badge-btn" style="background:rgba(220,38,38,0.85);">ออก</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- TAB 1: ผังห้องพัก 12 ห้อง -->
+    <div id="tab-rooms">
+      <div class="card">
+        <div class="section-title">
+          <span>ผังสถานะห้องพัก (12 ห้อง)</span>
+          <span id="last-sync-time" style="font-size:11px;color:#64748b;font-weight:400;">กำลังโหลด...</span>
+        </div>
+        <div id="rooms-container" class="room-grid"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: เช็กอิน (ค้างคืน / ชั่วคราว) & รับจอง -->
+    <div id="tab-checkin" class="hidden">
+      <div class="card">
+        <div class="section-title">เปิดห้องพัก / รับจอง (ซิงค์เข้าเครื่องหลักทันที)</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>ประเภทเอกสาร</label>
+            <select id="inp-doc-type" onchange="recalcTabletBill()">
+              <option value="RECEIPT">เช็กอินเข้าพักทันที (ใบเสร็จ WN-)</option>
+              <option value="BOOKING">จองห้องพักล่วงหน้า (ใบจอง WB-)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>รูปแบบการเข้าพัก</label>
+            <select id="inp-stay-mode" onchange="onStayModeChange()">
+              <option value="OVERNIGHT">พักค้างคืน (Overnight)</option>
+              <option value="SHORT_TIME">พักชั่วคราว 3 ชม. (Short Time)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>เลือกห้องพัก</label>
+            <select id="inp-room-code" onchange="onRoomSelectChange()"></select>
+          </div>
+          <div class="field">
+            <label>ชื่อ-นามสกุล ลูกค้า *</label>
+            <input type="text" id="inp-cust-name" placeholder="ระบุชื่อลูกค้า" />
+          </div>
+          <div class="field">
+            <label>เบอร์โทรศัพท์</label>
+            <input type="tel" id="inp-cust-phone" placeholder="08X-XXX-XXXX" />
+          </div>
+          <div class="field" id="wrap-short-hours" style="display:none;">
+            <label>จำนวนชั่วโมง (ชั่วคราว)</label>
+            <input type="number" id="inp-short-hours" value="3" min="1" max="12" oninput="recalcTabletBill()" />
+          </div>
+          <div class="field" id="wrap-checkin">
+            <label>วันที่เช็กอิน</label>
+            <input type="date" id="inp-checkin" onchange="recalcTabletBill()" />
+          </div>
+          <div class="field" id="wrap-checkout">
+            <label>วันที่เช็กเอาท์</label>
+            <input type="date" id="inp-checkout" onchange="recalcTabletBill()" />
+          </div>
+          <div class="field">
+            <label>ค่าห้องพักรวม (บาท)</label>
+            <input type="number" id="inp-room-total" value="450" oninput="recalcTabletBill()" />
+          </div>
+          <div class="field">
+            <label>ค่ามัดจำกุญแจ (บาท) — คืนตอนออก</label>
+            <input type="number" id="inp-key-deposit" value="100" min="0" oninput="recalcTabletBill()" />
+          </div>
+          <div class="field">
+            <label>ส่วนลด (บาท) — พนักงานไม่เกิน 50฿/ห้อง</label>
+            <input type="number" id="inp-discount" value="0" min="0" oninput="recalcTabletBill()" />
+          </div>
+          <div class="field">
+            <label>ยอดรับเงินสุทธิ (ค่าห้อง + มัดจำ - ลด)</label>
+            <input type="number" id="inp-paid-amount" value="550" style="font-weight:800;color:#0f766e;background:#f0fdf4;" />
+          </div>
+          <div class="field">
+            <label>ช่องทางรับเงิน</label>
+            <select id="inp-pay-method">
+              <option value="CASH">เงินสด (CASH)</option>
+              <option value="TRANSFER">เงินโอน / QR (TRANSFER)</option>
+              <option value="UNPAID">ยังไม่ชำระ (ค้างจ่าย)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>ชื่อพนักงานผู้ทำรายการ</label>
+            <input type="text" id="inp-staff-name" value="พนักงานเคาน์เตอร์" />
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <button type="button" id="btn-submit-tablet-bill" class="btn btn-primary">📤 บันทึกและส่งเข้าเครื่องหลักทันที</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: สรุปยอด CEO Dashboard (ซ่อนจาก Staff) -->
+    <div id="tab-ceo" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi-box" style="border-left-color:#16a34a;">
+          <div class="kpi-label">ยอดรับเงินสดสุทธิวันนี้ (Cash)</div>
+          <div class="kpi-val" id="ceo-cash" style="color:#166534;">0.00 ฿</div>
+        </div>
+        <div class="kpi-box" style="border-left-color:#2563eb;">
+          <div class="kpi-label">ยอดรับเงินโอนสุทธิวันนี้ (Transfer)</div>
+          <div class="kpi-val" id="ceo-transfer" style="color:#1e40af;">0.00 ฿</div>
+        </div>
+        <div class="kpi-box" style="border-left-color:#d97706;">
+          <div class="kpi-label">ยอดรับสุทธิรวมวันนี้</div>
+          <div class="kpi-val" id="ceo-total" style="color:#b45309;">0.00 ฿</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">รายการเคลื่อนไหวการเงินล่าสุดบน Cloud</div>
+        <div id="ceo-ledger-list" style="font-size:13px;line-height:1.6;"></div>
+      </div>
+    </div>
+
+    <!-- TAB 4: ตั้งค่าการเชื่อมต่อ Supabase (ซ่อนจาก Staff) -->
+    <div id="tab-settings" class="hidden">
+      <div class="card">
+        <div class="section-title">ตั้งค่าเชื่อมต่อ Supabase Cloud</div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>Supabase Project URL</label>
+          <input type="text" id="cfg-sb-url" placeholder="https://supabase.co" />
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>Supabase Anon Public Key</label>
+          <input type="password" id="cfg-sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label>รหัสสาขา / รีสอร์ท (Resort ID)</label>
+          <input type="text" id="cfg-resort-id" value="WN_SUKHOTHAI" />
+        </div>
+        <button type="button" id="btn-save-sb-cfg" class="btn btn-primary">💾 บันทึกการตั้งค่าและเชื่อมต่อทันที</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal จัดการห้องพัก (เปิดห้อง / ต่อเวลา / คืนกุญแจคืนมัดจำ) -->
+  <div id="room-modal" class="modal-bg hidden">
+    <div class="modal-card">
+      <h3 id="modal-room-title" style="margin-bottom:6px;color:#0f766e;">จัดการห้องพัก</h3>
+      <div id="modal-room-desc" style="font-size:13px;color:#334155;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:12px;line-height:1.6;"></div>
+
+      <!-- ส่วนคืนกุญแจ & คืนมัดจำ (โชว์เฉพาะห้องที่มีผู้พัก) -->
+      <div id="modal-checkout-box" class="hidden" style="background:#fef2f2;border:1px solid #fecaca;padding:12px;border-radius:10px;margin-bottom:12px;">
+        <div style="font-weight:700;color:#991b1b;font-size:13.5px;margin-bottom:8px;">🔑 เช็กเอาต์ & คืนเงินมัดจำกุญแจ</div>
+        <div class="field" style="margin-bottom:8px;">
+          <label>ยอดเงินมัดจำที่คืนให้ลูกค้า (บาท)</label>
+          <input type="number" id="chkout-refund-amt" value="100" min="0" />
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>ช่องทางคืนเงินมัดจำ</label>
+          <select id="chkout-refund-method">
+            <option value="CASH">คืนเป็นเงินสดจากลิ้นชัก (CASH)</option>
+            <option value="TRANSFER">โอนคืนให้ลูกค้า (TRANSFER)</option>
+          </select>
+        </div>
+        <button type="button" class="btn" style="background:#dc2626;color:#fff;" onclick="submitCheckoutAndReturnKey()">✅ ยืนยันเช็กเอาต์ & คืนมัดจำกุญแจ</button>
+      </div>
+
+      <!-- ส่วนต่อเวลาพักชั่วคราว (โชว์เฉพาะห้องพักชั่วคราว) -->
+      <div id="modal-extend-box" class="hidden" style="background:#fffbeb;border:1px solid #fde68a;padding:12px;border-radius:10px;margin-bottom:12px;">
+        <div style="font-weight:700;color:#92400e;font-size:13.5px;margin-bottom:8px;">⏱️ ต่อเวลาพักชั่วคราวเพิ่ม</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div class="field">
+            <label>เพิ่มชั่วโมง</label>
+            <input type="number" id="ext-hours" value="1" min="1" max="6" />
+          </div>
+          <div class="field">
+            <label>ค่าต่อเวลา (บาท)</label>
+            <input type="number" id="ext-fee" value="100" min="0" />
+          </div>
+        </div>
+        <button type="button" class="btn" style="background:#d97706;color:#fff;" onclick="submitExtendShortTime()">⏱️ บันทึกต่อเวลาเพิ่ม</button>
+      </div>
+
+      <div style="display:grid;gap:8px;">
+        <button type="button" id="btn-modal-checkin" class="btn" style="background:#0f766e;color:#fff;" onclick="goToCheckinWithRoom()">📝 เปิดเช็กอิน / จองห้องนี้</button>
+        <button type="button" id="btn-modal-avail" class="btn" style="background:#16a34a;color:#fff;" onclick="sendRoomStatus('AVAILABLE')">✨ ทำความสะอาดเสร็จ (เปลี่ยนเป็นห้องว่าง)</button>
+        <button type="button" class="btn btn-secondary" onclick="closeRoomModal()">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Tab Bar -->
+  <div class="bottom-nav">
+    <button type="button" class="nav-btn active" onclick="switchTab('rooms', this)">🏨<span>ผังห้องพัก</span></button>
+    <button type="button" class="nav-btn" onclick="switchTab('checkin', this)">📝<span>เช็กอิน/จอง</span></button>
+    <button type="button" id="nav-ceo-btn" class="nav-btn" onclick="switchTab('ceo', this)">📊<span>ยอดขาย CEO</span></button>
+    <button type="button" id="nav-cfg-btn" class="nav-btn" onclick="switchTab('settings', this)">⚙️<span>ตั้งค่า Cloud</span></button>
+  </div>
+
+  <script src="app-web.js"></script>
+</body>
+</html>
