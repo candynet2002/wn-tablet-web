@@ -1,0 +1,346 @@
+// ================= WEB-BRIDGE.JS : สะพานจำลอง window.wnApi สำหรับใช้งานบนแท็บเล็ต & มือถือ =================
+(function () {
+  function getSbCfg() {
+    return {
+      url: (localStorage.getItem('wn_sb_url') || '').trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, ''),
+      key: (localStorage.getItem('wn_sb_key') || '').trim(),
+      resortId: (localStorage.getItem('wn_resort_id') || 'WN_SUKHOTHAI').trim()
+    };
+  }
+
+  function sbHeaders(key) {
+    return {
+      'apikey': key,
+      'Authorization': `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    };
+  }
+
+  function localIsoDate(addDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + addDays);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  async function sbGet(path) {
+    const cfg = getSbCfg();
+    if (!cfg.url || !cfg.key) return [];
+    const sep = path.includes('?') ? '&' : '?';
+    const res = await fetch(`${cfg.url}/rest/v1/${path}${sep}resort_id=eq.${encodeURIComponent(cfg.resortId)}`, {
+      headers: sbHeaders(cfg.key)
+    });
+    return res.ok ? await res.json() : [];
+  }
+
+  async function queueTabletAction(actionType, payload, staffName = 'Tablet') {
+    const cfg = getSbCfg();
+    if (!cfg.url || !cfg.key) throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Cloud');
+    const res = await fetch(`${cfg.url}/rest/v1/tablet_actions`, {
+      method: 'POST',
+      headers: sbHeaders(cfg.key),
+      body: JSON.stringify({
+        resort_id: cfg.resortId,
+        action_type: actionType,
+        payload,
+        staff_name: staffName,
+        status: 'PENDING'
+      })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return await res.json();
+  }
+
+  async function patchRoomCloud(roomCode, status) {
+    const cfg = getSbCfg();
+    if (!cfg.url || !cfg.key || !roomCode) return;
+    await fetch(`${cfg.url}/rest/v1/rooms?resort_id=eq.${encodeURIComponent(cfg.resortId)}&room_code=eq.${encodeURIComponent(roomCode)}`, {
+      method: 'PATCH',
+      headers: sbHeaders(cfg.key),
+      body: JSON.stringify({ status, updated_at: new Date().toISOString() })
+    });
+  }
+
+  // ปุ่มตั้งค่า Supabase ลอยมุมขวาล่างสำหรับเครื่องใหม่
+  window.addEventListener('DOMContentLoaded', () => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = '☁️ Cloud';
+    btn.title = 'ตั้งค่าเชื่อมต่อ Supabase Cloud';
+    btn.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:9999;background:#0f766e;color:#fff;border:none;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,0.25);cursor:pointer;';
+    btn.onclick = () => {
+      const cfg = getSbCfg();
+      const u = prompt('1. ใส่ Supabase Project URL:', cfg.url);
+      if (u === null) return;
+      const k = prompt('2. ใส่ Supabase Anon Public Key:', cfg.key);
+      if (k === null) return;
+      const r = prompt('3. ใส่รหัสสาขา (Resort ID):', cfg.resortId || 'WN_SUKHOTHAI');
+      if (r === null) return;
+      localStorage.setItem('wn_sb_url', u.trim());
+      localStorage.setItem('wn_sb_key', k.trim());
+      localStorage.setItem('wn_resort_id', r.trim() || 'WN_SUKHOTHAI');
+      alert('✅ บันทึกการตั้งค่า Cloud เรียบร้อย กำลังรีโหลดหน้าจอ...');
+      location.reload();
+    };
+    document.body.appendChild(btn);
+
+    const cfg = getSbCfg();
+    if (!cfg.url || !cfg.key) {
+      setTimeout(() => btn.click(), 400);
+    }
+  });
+
+  // สร้างอ็อบเจกต์ window.wnApi จำลองคำสั่งทั้งหมดของ Desktop
+  window.wnApi = {
+    getSystemInfo: async () => ({
+      appName: 'Wn-stay-App V1.0 (Tablet Cloud)',
+      settings: {
+        resort_name_th: 'วรรณา การ์เด้น รีสอร์ท',
+        resort_name_en: 'Wanna Garden Resort',
+        default_opening_cash: '1000',
+        active_theme: localStorage.getItem('wn_web_theme') || 'style.css',
+        supabase_url: getSbCfg().url,
+        supabase_anon_key: getSbCfg().key,
+        resort_id: getSbCfg().resortId
+      }
+    }),
+
+    getStyleFiles: async () => [
+      'style.css', 'style001.css', 'style002.css', 'style003.css',
+      'style004.css', 'style005.css', 'style006.css', 'style007.css', 'style008.css'
+    ],
+
+    updateSettings: async (updates) => {
+      if (updates.active_theme) localStorage.setItem('wn_web_theme', updates.active_theme);
+      if (updates.supabase_url !== undefined) localStorage.setItem('wn_sb_url', updates.supabase_url);
+      if (updates.supabase_anon_key !== undefined) localStorage.setItem('wn_sb_key', updates.supabase_anon_key);
+      if (updates.resort_id !== undefined) localStorage.setItem('wn_resort_id', updates.resort_id);
+      return { success: true };
+    },
+
+    login: async ({ username, password }) => {
+      const u = (username || '').trim().toLowerCase();
+      const p = (password || '').trim();
+      const shifts = await sbGet('shifts?status=eq.OPEN&order=local_id.desc&limit=1');
+      const activeShift = shifts[0]
+        ? { id: shifts[0].local_id, ...shifts[0] }
+        : { id: 1, shift_code: 'DAY', business_date: localIsoDate(0), opening_cash: 1000, status: 'OPEN' };
+
+      if ((u === 'admin' || u === 'ceo' || u === 'yak') && (p === '1234' || p === '9999')) {
+        return {
+          success: true,
+          user: { id: 1, username: u, full_name: 'คุณยักษ์ (ผู้บริหาร)', role: 'CEO' },
+          shift: activeShift
+        };
+      }
+      if ((u === 'staff' || u === 'front') && p === '1234') {
+        return {
+          success: true,
+          user: { id: 2, username: u, full_name: 'พนักงานเคาน์เตอร์ (Tablet)', role: 'STAFF' },
+          shift: activeShift
+        };
+      }
+      return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ใช้ staff/1234 หรือ ceo/9999)' };
+    },
+
+    getAllRooms: async () => {
+      const [rooms, bills] = await Promise.all([
+        sbGet('rooms?order=room_code.asc'),
+        sbGet('bookings_bills?status=eq.ACTIVE&order=local_id.desc')
+      ]);
+      return rooms.map((r, idx) => {
+        const b = bills.find(x => x.room_code === r.room_code);
+        return {
+          id: r.id || idx + 1,
+          room_code: r.room_code,
+          zone: r.zone || '',
+          room_type: r.room_type || '',
+          price_per_night: Number(r.base_price || 450),
+          short_time_price: 250,
+          status: r.status || 'AVAILABLE',
+          active_bill: b ? { id: b.local_id, ...b, check_in_date: b.checkin_date, check_out_date: b.checkout_date, grand_total: b.total_amount, key_deposit_amount: b.deposit_amount } : null
+        };
+      });
+    },
+
+    saveRoom: async () => ({ success: true }),
+    deleteRoom: async () => ({ success: true }),
+
+    updateRoomStatus: async (payload) => {
+      await queueTabletAction('UPDATE_ROOM_STATUS', payload);
+      if (payload.room_code && payload.status) await patchRoomCloud(payload.room_code, payload.status);
+      return { success: true };
+    },
+
+    getAllAddons: async () => [
+      { id: 1, addon_name: 'เตียงเสริม (Extra Bed)', price: 150, is_active: 1 },
+      { id: 2, addon_name: 'น้ำแข็ง / น้ำดื่มชุด', price: 30, is_active: 1 },
+      { id: 3, addon_name: 'ค่าปรับเช็กเอาต์เกินเวลา', price: 100, is_active: 1 }
+    ],
+
+    selectAndCopySlip: async () => ({ canceled: true }),
+
+    // เปิดห้องเดียว (ค้างคืน / ชั่วคราว / จอง)
+    createBill: async (data) => {
+      const rooms = await sbGet('rooms?order=room_code.asc');
+      const target = rooms.find(r => String(r.id) === String(data.room_id) || r.room_code === data.room_code);
+      const roomCode = data.room_code || (target && target.room_code) || '';
+      await queueTabletAction('CREATE_BILL', { ...data, room_code: roomCode });
+      if (roomCode) {
+        await patchRoomCloud(roomCode, data.doc_type === 'RECEIPT' ? 'OCCUPIED' : 'RESERVED');
+      }
+      return { success: true, billId: Date.now(), docNumber: (data.doc_type === 'BOOKING' ? 'WB-' : 'WN-') + 'TAB' };
+    },
+
+    // จอง / เช็กอินหลายห้องพร้อมกัน (Multi-Room)
+    createMultiBill: async (data) => {
+      const rooms = await sbGet('rooms?order=room_code.asc');
+      const items = data.rooms || data.items || [];
+      const enrichedItems = items.map(it => {
+        const found = rooms.find(r => String(r.id) === String(it.room_id) || r.room_code === it.room_code);
+        return { ...it, room_code: it.room_code || (found && found.room_code) || '' };
+      });
+      await queueTabletAction('CREATE_MULTI_BILL', { ...data, items: enrichedItems });
+      for (const it of enrichedItems) {
+        if (it.room_code) {
+          await patchRoomCloud(it.room_code, data.doc_type === 'RECEIPT' ? 'OCCUPIED' : 'RESERVED');
+        }
+      }
+      return { success: true, billIds: [Date.now()] };
+    },
+
+    checkinBill: async (payload) => {
+      await queueTabletAction('CHECKIN_BOOKING', payload);
+      if (payload.room_code) await patchRoomCloud(payload.room_code, 'OCCUPIED');
+      return { success: true };
+    },
+
+    checkoutBill: async (payload) => {
+      await queueTabletAction('CHECKOUT_RETURN_KEY', payload);
+      if (payload.room_code) await patchRoomCloud(payload.room_code, 'CLEANING');
+      return { success: true };
+    },
+
+    checkoutDetailedBill: async (payload) => {
+      await queueTabletAction('CHECKOUT_RETURN_KEY', payload);
+      if (payload.room_code) await patchRoomCloud(payload.room_code, 'CLEANING');
+      return { success: true };
+    },
+
+    extendStayBill: async (payload) => {
+      await queueTabletAction('EXTEND_SHORT_TIME', payload);
+      return { success: true };
+    },
+
+    addKeyDepositBill: async (payload) => {
+      await queueTabletAction('ADD_KEY_DEPOSIT', payload);
+      return { success: true };
+    },
+
+    lockAndPrintBill: async () => ({ success: true }),
+    lockAndPrintGroupBill: async () => ({ success: true }),
+    printHtmlA5: async () => { window.print(); return { success: true }; },
+
+    getCurrentShiftSummary: async () => {
+      const today = localIsoDate(0);
+      const ledger = await sbGet('cashflow_ledger?order=local_id.desc&limit=100');
+      let cashIn = 0, cashOut = 0, transferIn = 0, transferOut = 0;
+      const txs = [];
+      ledger.forEach(l => {
+        if ((l.occurred_at || '').startsWith(today) && l.ledger_status !== 'VOID') {
+          const amt = Number(l.amount || 0);
+          if (l.payment_channel === 'CASH') {
+            if (l.direction === 'OUT') cashOut += amt; else cashIn += amt;
+          } else {
+            if (l.direction === 'OUT') transferOut += amt; else transferIn += amt;
+          }
+          txs.push(l);
+        }
+      });
+      return {
+        cash_in: cashIn, cash_out: cashOut, net_cash: cashIn - cashOut,
+        transfer_in: transferIn, transfer_out: transferOut, net_transfer: transferIn - transferOut,
+        grand_net: (cashIn - cashOut) + (transferIn - transferOut),
+        transactions: txs
+      };
+    },
+
+    getShiftReportHistory: async ({ businessDate }) => {
+      const [shifts, ledger] = await Promise.all([
+        sbGet(`shifts?business_date=eq.${businessDate}&order=local_id.asc`),
+        sbGet('cashflow_ledger?order=local_id.desc&limit=100')
+      ]);
+      const dayTx = ledger.filter(l => (l.occurred_at || '').startsWith(businessDate) && l.ledger_status !== 'VOID');
+      let cashIn = 0, cashOut = 0, transferIn = 0, transferOut = 0;
+      dayTx.forEach(l => {
+        const amt = Number(l.amount || 0);
+        if (l.payment_channel === 'CASH') { if (l.direction === 'OUT') cashOut += amt; else cashIn += amt; }
+        else { if (l.direction === 'OUT') transferOut += amt; else transferIn += amt; }
+      });
+      return {
+        shifts,
+        byStaff: [],
+        transactions: dayTx,
+        summary: {
+          cash_in: cashIn, cash_out: cashOut, net_cash: cashIn - cashOut,
+          transfer_in: transferIn, transfer_out: transferOut, net_transfer: transferIn - transferOut,
+          grand_net: (cashIn - cashOut) + (transferIn - transferOut)
+        }
+      };
+    },
+
+    getCeoReport: async () => {
+      const sum = await window.wnApi.getCurrentShiftSummary();
+      return {
+        summary: {
+          total_cash: sum.net_cash,
+          total_transfer: sum.net_transfer,
+          total_revenue: sum.grand_net,
+          total_bills: sum.transactions.length
+        },
+        byRoom: []
+      };
+    },
+
+    closeShift: async () => ({ success: false, message: 'กรุณากดปิดกะและนับเงินสดที่เครื่องแม่หน้าเคาน์เตอร์ครับ' }),
+    confirmDrawerHandover: async () => ({ success: false, message: 'กรุณายืนยันส่งมอบลิ้นชักที่เครื่องแม่หน้าเคาน์เตอร์ครับ' }),
+    backupDatabase: async () => ({ success: false }),
+    restoreDatabase: async () => ({ success: false }),
+    getRr3List: async () => await sbGet('bookings_bills?order=local_id.desc&limit=50'),
+
+    saveAddon: async () => ({ success: true }),
+    deleteAddon: async () => ({ success: true }),
+    getAllUsers: async () => [],
+    saveUser: async () => ({ success: true }),
+
+    searchCustomers: async (keyword) => {
+      const all = await sbGet('customers?order=visit_count.desc&limit=200');
+      const kw = (keyword || '').trim().toLowerCase();
+      if (!kw) return all.slice(0, 20);
+      return all.filter(c =>
+        (c.cust_name || '').toLowerCase().includes(kw) ||
+        (c.cust_phone || '').includes(kw)
+      );
+    },
+    getAllCustomers: async () => await sbGet('customers?order=visit_count.desc&limit=200'),
+    saveCustomer: async () => ({ success: true }),
+    deleteCustomer: async () => ({ success: true }),
+    importCustomersFile: async () => ({ canceled: true }),
+
+    getAllAccounts: async () => [],
+    getLedgerList: async () => await sbGet('cashflow_ledger?order=local_id.desc&limit=100'),
+    addExpenseLedger: async (data) => {
+      await queueTabletAction('ADD_EXPENSE', data);
+      return { success: true };
+    },
+    voidLedgerEntry: async () => ({ success: false, message: 'กรุณายกเลิกรายการบัญชีที่เครื่องแม่ครับ' }),
+    getProfitLossReport: async () => ({ income: [], expense: [], netProfit: 0 }),
+
+    getAddonModules: async () => [
+      { module_code: 'ADDON_ONLINE_SYNC', module_name: 'ซิงค์ฐานข้อมูล Cloud & Tablet ออนไลน์', is_enabled: 1 }
+    ],
+    toggleAddonModule: async () => ({ success: true }),
+    getPendingSyncOutbox: async () => [],
+    runSupabaseSyncNow: async () => ({ status: 'success', time: new Date().toLocaleTimeString('th-TH') })
+  };
+})();

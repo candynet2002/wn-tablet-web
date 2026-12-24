@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="emerald">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wn-stay-App V1.0 (Enterprise Core Edition)</title>
+  <link id="main-stylesheet" rel="stylesheet" href="style.css" />
+  <style>
+    @keyframes pulseAlert {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+    }
+    .room-card.alert-overdue {
+      border: 2px solid #dc2626 !important;
+      background: #fef2f2 !important;
+      animation: pulseAlert 1.6s infinite;
+    }
+    .room-card.alert-soon {
+      border: 2px solid #d97706 !important;
+      background: #fffbeb !important;
+    }
+    .alert-banner-overdue {
+      margin-top: 6px; padding: 4px 8px; border-radius: 6px;
+      background: #dc2626; color: #fff; font-size: 11.5px; font-weight: 700;
+    }
+    .alert-banner-soon {
+      margin-top: 6px; padding: 4px 8px; border-radius: 6px;
+      background: #f59e0b; color: #fff; font-size: 11.5px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= หน้าต่าง LOGIN ================= -->
+  <div id="login-screen" class="login-overlay">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="app-badge">ENTERPRISE CORE EDITION</div>
+        <h1 id="login-resort-name">วรรณา การ์เด้น รีสอร์ท</h1>
+        <p class="subtitle">Wn-stay-App V1.0 — ระบบบริหารจัดการรีสอร์ทและบัญชี</p>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-username">ชื่อผู้ใช้งาน (Username)</label>
+          <input type="text" id="login-username" placeholder="เช่น staff, ceo, admin" required autofocus />
+        </div>
+        <div class="form-group">
+          <label for="login-password">รหัสผ่าน (Password)</label>
+          <input type="password" id="login-password" placeholder="กรอกรหัสผ่าน (ค่าเริ่มต้น: 1234)" required />
+        </div>
+        <div id="login-error" class="error-text hidden"></div>
+        <button type="submit" class="btn-primary btn-full">เข้าสู่ระบบและเริ่มกะทำงาน</button>
+      </form>
+
+      <div class="login-hint">
+        <span>บัญชีทดสอบ: <b>staff</b> / <b>ceo</b> / <b>admin</b> (รหัสผ่าน <b>1234</b>)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= หน้าจอหลัก MULTI-TAB WORKSPACE ================= -->
+  <div id="main-app" class="app-shell hidden">
+
+    <!-- 1. แถบบนสุด -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <span class="brand-logo">WN</span>
+        <div>
+          <div class="brand-title">Wn-stay-App V1.0</div>
+          <div class="brand-sub">Enterprise Core & Modular Edition</div>
+        </div>
+      </div>
+ <!-- ================= เลือกสไตล์หน้าจอทำงาน ================= -->	  
+<div style="display:flex;align-items:center;gap:6px;background:rgba(0,0,0,0.18);padding:4px 10px;border-radius:16px;">
+  <span style="font-size:12px;">สไตล์:</span>
+<select id="ui-style-selector" style="background:transparent;color:inherit;border:none;font-size:12px;font-weight:700;cursor:pointer;outline:none;">
+  <option value="style.css" style="color:#1e293b;">1. มาตรฐาน (Default)</option>
+</select>
+
+</div>
+
+      <div class="top-controls">
+        <div class="theme-picker" id="theme-picker-box" title="เปลี่ยนธีมสีโปรแกรม (SysAdmin)">
+          <span class="theme-label">เปลี่ยนธีมสี:</span>
+          <button class="swatch swatch-emerald active" data-theme-val="emerald" title="เขียวมรกต"></button>
+          <button class="swatch swatch-navy" data-theme-val="navy" title="น้ำเงินกรมท่า"></button>
+          <button class="swatch swatch-amber" data-theme-val="amber" title="ทองอำพัน"></button>
+          <button class="swatch swatch-rose" data-theme-val="rose" title="แดงกุหลาบ"></button>
+          <button class="swatch swatch-slate" data-theme-val="slate" title="เทาสุขุม"></button>
+        </div>
+
+        <div class="user-pill">
+          <span id="top-user-name">ผู้ใช้งาน</span>
+          <span id="top-user-role" class="role-tag">STAFF</span>
+        </div>
+
+        <button id="btn-logout" class="btn-outline-light">ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <!-- 2. พื้นที่ตรงกลาง -->
+    <div class="middle-container">
+
+      <!-- เมนูหลักด้านซ้าย -->
+      <aside class="sidebar">
+        <!-- กลุ่ม 1: งานหน้าเคาน์เตอร์ -->
+        <div class="acc-group">
+          <button class="acc-header" data-target="acc-frontdesk">
+            <span>งานหน้าเคาน์เตอร์ (Front Desk)</span>
+            <span class="acc-arrow">▾</span>
+          </button>
+          <div id="acc-frontdesk" class="acc-body open">
+            <button class="menu-item" data-tab-id="tab-rooms" data-tab-title="ผังห้องพักวันนี้">
+              ผังห้องพักวันนี้ (Room Grid)
+            </button>
+            <button class="menu-item" data-tab-id="tab-booking" data-tab-title="รับจอง / Walk-in">
+              รับจอง / Walk-in & ออกบิล
+            </button>
+            <button class="menu-item" data-tab-id="tab-customers" data-tab-title="ฐานข้อมูลลูกค้า">
+              ฐานข้อมูลลูกค้า (Customers)
+            </button>
+          </div>
+        </div>
+
+        <!-- กลุ่ม 2: สรุปยอด รายงาน และบัญชี -->
+        <div class="acc-group">
+          <button class="acc-header" data-target="acc-reports">
+            <span>สรุปยอด บัญชี & รายงาน</span>
+            <span class="acc-arrow">▾</span>
+          </button>
+          <div id="acc-reports" class="acc-body open">
+            <!-- เฉพาะพนักงาน (STAFF) เท่านั้นที่เห็น: ดูได้เฉพาะกะปัจจุบันของตัวเอง+เพื่อนร่วมกะ ห้ามดูย้อนหลัง -->
+            <button class="menu-item role-staff-only" data-tab-id="tab-shift" data-tab-title="สรุปยอดส่งกะปัจจุบัน">
+              สรุปยอดส่งกะปัจจุบัน
+            </button>
+
+            <!-- เฉพาะ CEO และ SYSADMIN เท่านั้นที่เห็น: ดูย้อนหลังทุกวัน แยกกะเช้า-บ่าย และประวัติสลับคน -->
+            <button class="menu-item role-ceo-admin" data-tab-id="tab-shift-history" data-tab-title="รายงานกะเช้า-บ่าย">
+              รายงานสรุปกะเช้า - กะบ่าย
+            </button>
+
+            <button class="menu-item role-ceo-admin" data-tab-id="tab-ceo-report" data-tab-title="รายงานรายได้ & ร.ร.3">
+              รายงานรายได้ & ทะเบียน ร.ร. 3
+            </button>
+            <button class="menu-item role-ceo-admin addon-accounting-menu hidden" data-tab-id="tab-accounting" data-tab-title="บัญชีรายรับ-จ่าย & งบ P&L">
+              บัญชีรายรับ-จ่าย & งบกำไรขาดทุน
+            </button>
+          </div>
+        </div>
+
+
+        <!-- กลุ่ม 3: ตั้งค่าระบบ และตัวเสริม -->
+        <div class="acc-group role-ceo-admin">
+          <button class="acc-header" data-target="acc-settings">
+            <span>ตั้งค่าระบบ & ตัวเสริม</span>
+            <span class="acc-arrow">▾</span>
+          </button>
+          <div id="acc-settings" class="acc-body open">
+            <button class="menu-item role-ceo-admin" data-tab-id="tab-manage-rooms" data-tab-title="จัดการห้องพักและราคา">
+              จัดการห้องพักและสินค้าบริการ
+            </button>
+            <button class="menu-item role-admin-only" data-tab-id="tab-resort-info" data-tab-title="ข้อมูลรีสอร์ท & เวลาเช็กเอาต์">
+              ข้อมูลรีสอร์ท & เวลาเช็กเอาต์
+            </button>
+            <button class="menu-item role-admin-only" data-tab-id="tab-addons-store" data-tab-title="ตัวเสริมจิ๊กซอว์ (Add-ons)">
+              ตัวเสริมจิ๊กซอว์ (Add-ons & Sync)
+            </button>
+            <button class="menu-item role-admin-only" data-tab-id="tab-users" data-tab-title="จัดการผู้ใช้งาน">
+              จัดการบัญชีผู้ใช้งาน (3 สิทธิ์)
+            </button>
+            <button class="menu-item role-admin-only" data-tab-id="tab-backup" data-tab-title="สำรองข้อมูล SQLite">
+              สำรอง / กู้คืนข้อมูล (Backup)
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- พื้นที่ทำงานด้านขวา -->
+      <main class="workspace">
+        <div id="tab-bar" class="tab-bar"></div>
+        <div id="tab-content-area" class="tab-content-area"></div>
+      </main>
+
+    </div>
+
+    <!-- 3. แถบสถานะล่างสุด -->
+    <footer class="status-bar">
+      <div class="status-left">
+        <span id="status-resort">วรรณา การ์เด้น รีสอร์ท</span>
+        <span class="sep">|</span>
+        <span id="status-user">ผู้ใช้งาน: -</span>
+        <span class="sep">|</span>
+        <span id="status-shift">กะที่: -</span>
+      </div>
+      <div class="status-right">
+        <span id="status-db">DB: -</span>
+        <span class="sep">|</span>
+        <span id="status-clock">00/00/0000 00:00:00</span>
+      </div>
+    </footer>
+  </div>
+  
+  <script src="web-bridge.js"></script>
+  <script src="print-engine.js"></script>
+  <script src="customers.js"></script>
+  <script src="shifts-reports.js"></script>
+  <script src="addons/accounting.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
