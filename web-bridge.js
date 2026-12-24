@@ -205,11 +205,19 @@
     },
 
 
-    getAllRooms: async () => {
-      const [rooms, bills] = await Promise.all([
-        sbGet('rooms?order=room_code.asc'),
-        sbGet('bookings_bills?status=eq.ACTIVE&order=local_id.desc')
-      ]);
+     return {
+       id: r.id || idx + 1,
+       room_id: r.id || idx + 1,
+       room_code: r.room_code,
+       zone: r.zone || '',
+       room_type: r.room_type || '',
+       price_per_night: Number(r.base_price || 450),
+       short_time_price: 250,
+       is_active: 1,
+       status: r.status || 'AVAILABLE',
+       active_bill: b ? { id: b.local_id || 1, room_id: r.id || idx + 1, ...b, check_in_date: b.checkin_date, check_out_date: b.checkout_date, grand_total: b.total_amount, key_deposit_amount: b.deposit_amount } : null
+     };
+
       return rooms.map((r, idx) => {
         const b = bills.find(x => x.room_code === r.room_code);
         return {
