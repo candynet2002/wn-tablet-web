@@ -133,10 +133,25 @@
       }
     }),
 
-    getStyleFiles: async () => [
-      'style.css', 'style001.css', 'style002.css', 'style003.css',
-      'style004.css', 'style005.css', 'style006.css', 'style007.css', 'style008.css'
-    ],
+    getStyleFiles: async () => {
+      const list = [{ file: 'style.css', filename: 'style.css', label: 'ธีมมาตรฐาน (style.css)', name: 'style.css' }];
+      // ไล่สแกนหา style001.css, style002.css ... ไปเรื่อยๆ อัตโนมัติ จนกว่าจะไม่เจอไฟล์
+      for (let i = 1; i <= 50; i++) {
+        const fname = `style${String(i).padStart(3, '0')}.css`;
+        try {
+          const res = await fetch(fname, { method: 'HEAD' });
+          if (res.ok) {
+            list.push({ file: fname, filename: fname, label: fname, name: fname });
+          } else {
+            break; // เจอไฟล์สุดท้ายแล้ว หยุดสแกนทันที
+          }
+        } catch (e) {
+          break;
+        }
+      }
+      return list;
+    },
+
 
     updateSettings: async (updates) => {
       if (updates.active_theme) localStorage.setItem('wn_web_theme', updates.active_theme);
