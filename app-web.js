@@ -1,5 +1,6 @@
 let cachedRooms = [];
 let cachedBills = [];
+let cachedCustomers = [];
 let selectedModalRoom = null;
 let selectedModalBill = null;
 let currentRole = localStorage.getItem('wn_tablet_role') || '';
@@ -69,23 +70,21 @@ function switchTab(tabName, btnEl) {
 }
 
 // ดึงข้อมูลห้อง 12 ห้อง และรายการบิลที่กำลังเข้าพักจาก Supabase
-async function loadRoomsFromCloud() {
-  const cfg = getSbConfig();
-  if (!cfg.url || !cfg.key) {
-    document.getElementById('last-sync-time').textContent = '⚠️ กรุณาตั้งค่า Supabase';
-    if (currentRole === 'CEO') switchTab('settings', document.getElementById('nav-cfg-btn'));
-    return;
-  }
-
-  try {
-    const [roomRes, billRes] = await Promise.all([
+    const [roomRes, billRes, custRes] = await Promise.all([
       fetch(`${cfg.url}/rest/v1/rooms?resort_id=eq.${encodeURIComponent(cfg.resortId)}&order=room_code.asc`, { headers: getHeaders(cfg.key) }),
-      fetch(`${cfg.url}/rest/v1/bookings_bills?resort_id=eq.${encodeURIComponent(cfg.resortId)}&status=eq.ACTIVE&order=local_id.desc`, { headers: getHeaders(cfg.key) })
+      fetch(`${cfg.url}/rest/v1/bookings_bills?resort_id=eq.${encodeURIComponent(cfg.resortId)}&status=eq.ACTIVE&order=local_id.desc`, { headers: getHeaders(cfg.key) }),
+      fetch(`${cfg.url}/rest/v1/customers?resort_id=eq.${encodeURIComponent(cfg.resortId)}&order=visit_count.desc&limit=200`, { headers: getHeaders(cfg.key) })
     ]);
 
     if (!roomRes.ok) throw new Error('ดึงข้อมูลห้องไม่สำเร็จ');
     cachedRooms = await roomRes.json();
     cachedBills = billRes.ok ? await billRes.json() : [];
+    cachedCustomers = custRes.ok ? await custRes.json() : [];
+
+    const dl = document.getElementById('cust-history-list');
+    if (dl) {
+      dl.innerHTML = cachedCustomers.map(c => `<option value="${c.cust_name}">${c.cust_phone || ''}</option>`).join('');
+    }
 
     renderRoomsGrid();
     populateRoomDropdown();
@@ -125,6 +124,13 @@ function populateRoomDropdown() {
     `<option value="${r.room_code}" data-price="${r.base_price || 450}">ห้อง ${r.room_code} (${Number(r.base_price || 0).toLocaleString()} บ.) - ${STATUS_LABELS[r.status] || r.status}</option>`
   ).join('');
   if (prevVal) sel.value = prevVal;
+}
+function onSelectSavedCustomer() {
+  const val = document.getElementById('inp-cust-name').value.trim();
+  const found = cachedCustomers.find(c => c.cust_name === val);
+  if (found && found.cust_phone) {
+    document.getElementById('inp-cust-phone').value = found.cust_phone;
+  }
 }
 
 // คำนวณยอดเงินในฟอร์มเช็กอิน
