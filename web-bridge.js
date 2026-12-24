@@ -149,27 +149,40 @@
     login: async ({ username, password }) => {
       const u = (username || '').trim().toLowerCase();
       const p = (password || '').trim();
-      const shifts = await sbGet('shifts?status=eq.OPEN&order=local_id.desc&limit=1');
-      const activeShift = shifts[0]
-        ? { id: shifts[0].local_id, ...shifts[0] }
-        : { id: 1, shift_code: 'DAY', business_date: localIsoDate(0), opening_cash: 1000, status: 'OPEN' };
+      let activeShift = { id: 1, shift_code: 'DAY', business_date: localIsoDate(0), opening_cash: 1000, status: 'OPEN', staff_name: 'พนักงาน' };
+      try {
+        const shifts = await sbGet('shifts?status=eq.OPEN&order=local_id.desc&limit=1');
+        if (Array.isArray(shifts) && shifts.length > 0) {
+          activeShift = {
+            id: shifts[0].local_id || shifts[0].id || 1,
+            shift_code: shifts[0].shift_code || 'DAY',
+            business_date: shifts[0].business_date || localIsoDate(0),
+            opening_cash: Number(shifts[0].opening_cash || 1000),
+            status: 'OPEN',
+            staff_name: shifts[0].staff_name || 'พนักงาน'
+          };
+        }
+      } catch (e) {}
 
+      let userObj = null;
       if ((u === 'admin' || u === 'ceo' || u === 'yak') && (p === '1234' || p === '9999')) {
-        return {
-          success: true,
-          user: { id: 1, username: u, full_name: 'คุณยักษ์ (ผู้บริหาร)', role: 'CEO' },
-          shift: activeShift
-        };
+        userObj = { id: 1, username: u, full_name: 'คุณยักษ์ (ผู้บริหาร)', role: 'CEO' };
+      } else if ((u === 'staff' || u === 'front') && p === '1234') {
+        userObj = { id: 2, username: u, full_name: 'พนักงานเคาน์เตอร์ (Tablet)', role: 'STAFF' };
       }
-      if ((u === 'staff' || u === 'front') && p === '1234') {
+
+      if (userObj) {
         return {
           success: true,
-          user: { id: 2, username: u, full_name: 'พนักงานเคาน์เตอร์ (Tablet)', role: 'STAFF' },
-          shift: activeShift
+          user: userObj,
+          shift: activeShift,
+          activeShift: activeShift,
+          data: { user: userObj, shift: activeShift }
         };
       }
       return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ใช้ staff/1234 หรือ ceo/9999)' };
     },
+
 
     getAllRooms: async () => {
       const [rooms, bills] = await Promise.all([
