@@ -1,7 +1,8 @@
-// ================= WEB-BRIDGE.JS : สะพานจำลอง window.wnApi สำหรับใช้งานบนแท็บเล็ต & มือถือ =================
+// ================= WEB-BRIDGE.JS (ฉบับสมบูรณ์ 100% รองรับ Multi-Room + ผังห้องหน้าจอง) =================
 (function () {
   function getSbCfg() {
     return {
+      // สามารถนำ URL และ Anon Key ของคุณยักษ์มาวางในช่อง '' ด้านล่างนี้ได้เลย เพื่อไม่ต้องกรอกใหม่ในเครื่องอื่น
       url: (localStorage.getItem('wn_sb_url') || '').trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, ''),
       key: (localStorage.getItem('wn_sb_key') || '').trim(),
       resortId: (localStorage.getItem('wn_resort_id') || 'WN_SUKHOTHAI').trim()
@@ -61,7 +62,7 @@
     });
   }
 
-  // หน้าต่างฟอร์มตั้งค่า Supabase Cloud (สลับแท็บไปก๊อปปี้คีย์มาวางได้ ไม่ปิดหนี)
+  // หน้าต่างฟอร์มตั้งค่า Supabase Cloud
   window.addEventListener('DOMContentLoaded', () => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -117,8 +118,6 @@
     if (!cfg.url || !cfg.key) openModal();
   });
 
-
-  // สร้างอ็อบเจกต์ window.wnApi จำลองคำสั่งทั้งหมดของ Desktop
   window.wnApi = {
     getSystemInfo: async () => ({
       appName: 'Wn-stay-App V1.0 (Tablet Cloud)',
@@ -134,24 +133,17 @@
     }),
 
     getStyleFiles: async () => {
-      const list = [{ file: 'style.css', filename: 'style.css', label: 'ธีมมาตรฐาน (style.css)', name: 'style.css' }];
-      // ไล่สแกนหา style001.css, style002.css ... ไปเรื่อยๆ อัตโนมัติ จนกว่าจะไม่เจอไฟล์
+      const list = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       for (let i = 1; i <= 50; i++) {
         const fname = `style${String(i).padStart(3, '0')}.css`;
         try {
           const res = await fetch(fname, { method: 'HEAD' });
-          if (res.ok) {
-            list.push({ file: fname, filename: fname, label: fname, name: fname });
-          } else {
-            break; // เจอไฟล์สุดท้ายแล้ว หยุดสแกนทันที
-          }
-        } catch (e) {
-          break;
-        }
+          if (res.ok) list.push({ fileName: fname, label: `${i + 1}. ${fname}` });
+          else break;
+        } catch (e) { break; }
       }
       return list;
     },
-
 
     updateSettings: async (updates) => {
       if (updates.active_theme) localStorage.setItem('wn_web_theme', updates.active_theme);
@@ -200,35 +192,28 @@
           data: { user: userObj, shift: activeShift, currentShift: activeShift }
         };
       }
-
-      return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ใช้ staff/1234 หรือ ceo/9999)' };
+      return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
     },
 
-
-     return {
-       id: r.id || idx + 1,
-       room_id: r.id || idx + 1,
-       room_code: r.room_code,
-       zone: r.zone || '',
-       room_type: r.room_type || '',
-       price_per_night: Number(r.base_price || 450),
-       short_time_price: 250,
-       is_active: 1,
-       status: r.status || 'AVAILABLE',
-       active_bill: b ? { id: b.local_id || 1, room_id: r.id || idx + 1, ...b, check_in_date: b.checkin_date, check_out_date: b.checkout_date, grand_total: b.total_amount, key_deposit_amount: b.deposit_amount } : null
-     };
-
+    getAllRooms: async () => {
+      const [rooms, bills] = await Promise.all([
+        sbGet('rooms?order=room_code.asc'),
+        sbGet('bookings_bills?status=eq.ACTIVE&order=local_id.desc')
+      ]);
       return rooms.map((r, idx) => {
         const b = bills.find(x => x.room_code === r.room_code);
+        const rid = r.id || idx + 1;
         return {
-          id: r.id || idx + 1,
+          id: rid,
+          room_id: rid,
           room_code: r.room_code,
           zone: r.zone || '',
           room_type: r.room_type || '',
           price_per_night: Number(r.base_price || 450),
           short_time_price: 250,
+          is_active: 1,
           status: r.status || 'AVAILABLE',
-          active_bill: b ? { id: b.local_id, ...b, check_in_date: b.checkin_date, check_out_date: b.checkout_date, grand_total: b.total_amount, key_deposit_amount: b.deposit_amount } : null
+          active_bill: b ? { id: b.local_id || 1, room_id: rid, ...b, check_in_date: b.checkin_date, check_out_date: b.checkout_date, grand_total: b.total_amount, key_deposit_amount: b.deposit_amount } : null
         };
       });
     },
@@ -237,20 +222,22 @@
     deleteRoom: async () => ({ success: true }),
 
     updateRoomStatus: async (payload) => {
-      await queueTabletAction('UPDATE_ROOM_STATUS', payload);
-      if (payload.room_code && payload.status) await patchRoomCloud(payload.room_code, payload.status);
+      const rooms = await sbGet('rooms?order=room_code.asc');
+      const found = rooms.find(r => String(r.id) === String(payload.room_id) || r.room_code === payload.room_code);
+      const roomCode = payload.room_code || (found && found.room_code) || '';
+      await queueTabletAction('UPDATE_ROOM_STATUS', { ...payload, room_code: roomCode });
+      if (roomCode && payload.status) await patchRoomCloud(roomCode, payload.status);
       return { success: true };
     },
 
     getAllAddons: async () => [
-      { id: 1, addon_name: 'เตียงเสริม (Extra Bed)', price: 150, is_active: 1 },
-      { id: 2, addon_name: 'น้ำแข็ง / น้ำดื่มชุด', price: 30, is_active: 1 },
-      { id: 3, addon_name: 'ค่าปรับเช็กเอาต์เกินเวลา', price: 100, is_active: 1 }
+      { id: 1, name: 'เตียงเสริม (Extra Bed)', price: 150, is_active: 1 },
+      { id: 2, name: 'น้ำแข็ง / น้ำดื่มชุด', price: 30, is_active: 1 },
+      { id: 3, name: 'ค่าปรับเช็กเอาต์เกินเวลา', price: 100, is_active: 1 }
     ],
 
     selectAndCopySlip: async () => ({ canceled: true }),
 
-    // เปิดห้องเดียว (ค้างคืน / ชั่วคราว / จอง)
     createBill: async (data) => {
       const rooms = await sbGet('rooms?order=room_code.asc');
       const target = rooms.find(r => String(r.id) === String(data.room_id) || r.room_code === data.room_code);
@@ -266,8 +253,8 @@
     createMultiBill: async (data) => {
       const rooms = await sbGet('rooms?order=room_code.asc');
       const items = data.rooms || data.items || [];
-      const enrichedItems = items.map(it => {
-        const found = rooms.find(r => String(r.id) === String(it.room_id) || r.room_code === it.room_code);
+      const enrichedItems = items.map((it, idx) => {
+        const found = rooms.find(r => String(r.id) === String(it.room_id) || r.room_code === it.room_code) || rooms[idx];
         return { ...it, room_code: it.room_code || (found && found.room_code) || '' };
       });
       await queueTabletAction('CREATE_MULTI_BILL', { ...data, items: enrichedItems });
@@ -319,11 +306,8 @@
       ledger.forEach(l => {
         if ((l.occurred_at || '').startsWith(today) && l.ledger_status !== 'VOID') {
           const amt = Number(l.amount || 0);
-          if (l.payment_channel === 'CASH') {
-            if (l.direction === 'OUT') cashOut += amt; else cashIn += amt;
-          } else {
-            if (l.direction === 'OUT') transferOut += amt; else transferIn += amt;
-          }
+          if (l.payment_channel === 'CASH') { if (l.direction === 'OUT') cashOut += amt; else cashIn += amt; }
+          else { if (l.direction === 'OUT') transferOut += amt; else transferIn += amt; }
           txs.push(l);
         }
       });
@@ -362,12 +346,7 @@
     getCeoReport: async () => {
       const sum = await window.wnApi.getCurrentShiftSummary();
       return {
-        summary: {
-          total_cash: sum.net_cash,
-          total_transfer: sum.net_transfer,
-          total_revenue: sum.grand_net,
-          total_bills: sum.transactions.length
-        },
+        summary: { total_cash: sum.net_cash, total_transfer: sum.net_transfer, total_revenue: sum.grand_net, total_bills: sum.transactions.length },
         byRoom: []
       };
     },
@@ -387,10 +366,7 @@
       const all = await sbGet('customers?order=visit_count.desc&limit=200');
       const kw = (keyword || '').trim().toLowerCase();
       if (!kw) return all.slice(0, 20);
-      return all.filter(c =>
-        (c.cust_name || '').toLowerCase().includes(kw) ||
-        (c.cust_phone || '').includes(kw)
-      );
+      return all.filter(c => (c.cust_name || '').toLowerCase().includes(kw) || (c.cust_phone || '').includes(kw));
     },
     getAllCustomers: async () => await sbGet('customers?order=visit_count.desc&limit=200'),
     saveCustomer: async () => ({ success: true }),
