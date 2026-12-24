@@ -174,8 +174,9 @@
             <select id="inp-room-code" onchange="onRoomSelectChange()"></select>
           </div>
           <div class="field">
-            <label>ชื่อ-นามสกุล ลูกค้า *</label>
-            <input type="text" id="inp-cust-name" placeholder="ระบุชื่อลูกค้า" />
+            <label>ชื่อ-นามสกุล ลูกค้า * (พิมพ์ค้นหาลูกค้าเก่าได้)</label>
+            <input type="text" id="inp-cust-name" list="cust-history-list" placeholder="ระบุชื่อลูกค้า" oninput="onSelectSavedCustomer()" />
+            <datalist id="cust-history-list"></datalist>
           </div>
           <div class="field">
             <label>เบอร์โทรศัพท์</label>
