@@ -377,13 +377,19 @@ function printBillA5Landscape(billOrGroup, settings) {
 
   const autoRemarkText = buildAutoRemark(bill.check_in_date, bill.check_out_date, nights);
   const extraRemarkLine = bill.vehicle_plate ? `<div style="margin-top:2px; font-weight:500;">เพิ่มเติม: ทะเบียนรถ ${bill.vehicle_plate}</div>` : '';
+  const logoHtml = settings.resort_logo_data
+    ? `<img src="${settings.resort_logo_data}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;flex-shrink:0;" />`
+    : '';
 
   const bodyHtml = `
     <div style="border-bottom: 2px solid ${themeColor}; padding-bottom: 4px; margin-bottom: 4px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-        <div style="flex:1;">
-          <div style="font-size:17px; font-weight:700; color:${themeColor}; line-height:1.15;">${resortName}</div>
-          <div style="font-size:12px; color:#374151; margin-top:2px; line-height:1.25;">${resortAddr}</div>
+        <div style="flex:1; display:flex; align-items:center; gap:10px;">
+          ${logoHtml}
+          <div>
+            <div style="font-size:17px; font-weight:700; color:${themeColor}; line-height:1.15;">${resortName}</div>
+            <div style="font-size:12px; color:#374151; margin-top:2px; line-height:1.25;">${resortAddr}</div>
+          </div>
         </div>
         <div style="white-space:nowrap; text-align:right; font-size:13.5px; line-height:1.45;">
           <div style="font-size:16.5px; font-weight:700; color:${themeColor}; line-height:1.15;">${titleText}</div>

@@ -7,19 +7,115 @@ let preselectedRoomId = null;
 let checkoutWatchTimer = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
+  setupSplashScreenAndAbout();
+
   systemInfo = await window.wnApi.getSystemInfo();
   if (systemInfo && systemInfo.settings) {
     document.getElementById('login-resort-name').textContent = systemInfo.settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท';
-	applyTheme(systemInfo.settings.theme_color || 'emerald');
+    applyTheme(systemInfo.settings.theme_color || 'emerald');
     await loadAvailableUiStyles(systemInfo.settings.ui_style || 'style.css');
     document.getElementById('status-resort').textContent = systemInfo.settings.resort_name_th;
     document.getElementById('status-db').textContent = `DB: ${systemInfo.dbPath} (Enterprise Core)`;
+
+    // โหลดโลโก้ของรีสอร์ทลูกค้า (แสดงหน้า Login ลูกค้า และมุมซ้ายบนในแอป)
+    if (systemInfo.settings.resort_logo_data) {
+      const loginLogo = document.getElementById('login-resort-logo');
+      if (loginLogo) loginLogo.src = systemInfo.settings.resort_logo_data;
+      const topLogo = document.querySelector('.brand-logo');
+      if (topLogo) {
+        topLogo.style.width = '60px'; //ขนาดโลโก้
+        topLogo.style.height = '60px';//ขนาดโลโก้
+        topLogo.style.padding = '2px';
+        topLogo.style.overflow = 'hidden';
+        topLogo.style.flexShrink = '0';
+        topLogo.innerHTML = `<img src="${systemInfo.settings.resort_logo_data}" style="width:100%;height:100%;object-fit:contain;border-radius:8px;background:#fff;" />`;
+      }
+    }
+
+    const brandTitle = document.querySelector('.brand-title');
+    if (brandTitle && systemInfo.settings.resort_name_th) {
+      brandTitle.textContent = systemInfo.settings.resort_name_th;
+    }
   }
   startClock();
   setupLogin();
   setupAccordion();
   setupThemePicker();
 });
+
+function setupSplashScreenAndAbout() {
+  const bar = document.getElementById('splash-progress-bar');
+  const loadBox = document.getElementById('splash-loading-box');
+  const enterBtn = document.getElementById('btn-enter-login');
+  const splashEl = document.getElementById('splash-screen');
+  const loginEl = document.getElementById('login-screen');
+
+  if (bar) {
+    setTimeout(() => { bar.style.width = '100%'; }, 60);
+    setTimeout(() => {
+      if (loadBox) loadBox.classList.add('hidden');
+      if (enterBtn) enterBtn.classList.remove('hidden');
+    }, 3050);
+  }
+
+  if (enterBtn) {
+    enterBtn.addEventListener('click', () => {
+      splashEl.classList.add('hidden');
+      splashEl.style.display = 'none';
+      loginEl.classList.remove('hidden');
+      loginEl.style.display = 'flex';
+      document.getElementById('login-username')?.focus();
+    });
+  }
+
+  const backBtn = document.getElementById('btn-back-splash');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      loginEl.classList.add('hidden');
+      loginEl.style.display = 'none';
+      splashEl.classList.remove('hidden');
+      splashEl.style.display = 'flex';
+    });
+  }
+
+  const aboutBtn = document.getElementById('btn-open-about');
+  if (aboutBtn) {
+    aboutBtn.addEventListener('click', showAboutWnStayModal);
+  }
+}
+
+function showAboutWnStayModal() {
+  const s = (systemInfo && systemInfo.settings) || {};
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.style.zIndex = '10000';
+  backdrop.innerHTML = `
+    <div class="modal-box" style="max-width:460px;text-align:center;border-top:6px solid #0f766e;">
+      <img src="wn-logo.png" onerror="this.onerror=null;this.src='../Wn-icon.ico';" style="width:76px;height:76px;object-fit:contain;margin:0 auto 10px auto;display:block;" />
+      <h2 style="color:#064e3b;margin-bottom:2px;">Wn-Stay App</h2>
+      <div style="font-size:13px;font-weight:700;color:#0f766e;margin-bottom:12px;">Version 1.0.0.1 (Enterprise Core &amp; Modular Edition)</div>
+
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;text-align:left;font-size:12.5px;line-height:1.7;color:#334155;margin-bottom:12px;">
+        <div><b>จดทะเบียนใช้งานโดย:</b> ${s.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท'}</div>
+        <div><b>รหัสสาขา (Resort ID):</b> ${s.resort_id || 'WN_SUKHOTHAI'}</div>
+        <div><b>ระบบฐานข้อมูล:</b> SQLite Offline-First + Supabase Cloud Sync</div>
+      </div>
+
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;text-align:left;font-size:12.5px;line-height:1.7;color:#166534;margin-bottom:14px;">
+        <div style="font-weight:800;margin-bottom:4px;">📞 ช่องทางการติดต่อ &amp; สั่งซื้อตัวเสริม (Add-ons)</div>
+        <div><b>LINE Official / ติดต่อช่าง:</b> @wnstay (หรือค้นหา: วรรณา การ์เด้น)</div>
+        <div><b>เบอร์โทรศัพท์สายด่วน:</b> 088-280-4421 (คุณยักษ์)</div>
+        <div><b>บริการ:</b> สอนใช้งาน, อัปเกรดเวอร์ชัน, เชื่อมต่อระบบออนไลน์ &amp; IoT</div>
+      </div>
+
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:12px;">© 2026 Wn-Stay Software. All Rights Reserved.</div>
+      <button type="button" id="btn-close-about" class="btn-primary" style="padding:8px 26px;">ปิดหน้าต่าง</button>
+    </div>
+  `;
+  document.body.appendChild(backdrop);
+  backdrop.querySelector('#btn-close-about').addEventListener('click', () => backdrop.remove());
+}
+
 
 function startClock() {
   const clockEl = document.getElementById('status-clock');
@@ -180,8 +276,10 @@ function setupLogin() {
     document.getElementById('status-shift').textContent = `กะทำงานที่: #${currentShift.id}`;
 
     await applyRolePermissions(currentUser.role);
-    document.getElementById('login-screen').classList.add('hidden');
-    document.getElementById('main-app').classList.remove('hidden');
+	document.getElementById('login-screen').classList.add('hidden');
+	document.getElementById('login-screen').style.display = 'none';
+	document.getElementById('main-app').classList.remove('hidden');
+
     startCheckoutWatcher();
     openOrFocusTab('tab-rooms', 'ผังห้องพักวันนี้');
 
@@ -1124,8 +1222,19 @@ async function renderResortInfoTab(area) {
   const s = systemInfo.settings;
 
   area.innerHTML = `
-    <h2 style="margin-bottom:14px;">ตั้งค่าข้อมูลรีสอร์ท บัญชีรับโอน และเวลาแจ้งเตือนเช็กเอาต์</h2>
+    <h2 style="margin-bottom:14px;">ตั้งค่าข้อมูลรีสอร์ท โลโก้ บัญชีรับโอน และเวลาแจ้งเตือนเช็กเอาต์</h2>
     <div class="card-box" style="max-width:740px;">
+      <div class="section-heading">โลโก้ของรีสอร์ท / โรงแรม (แสดงหน้าล็อกอิน, มุมบนโปรแกรม และหัวใบเสร็จ A5)</div>
+      <div style="display:flex;align-items:center;gap:16px;background:#f8fafc;padding:12px 16px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:16px;">
+        <img id="preview-resort-logo" src="${s.resort_logo_data || 'wn-logo.png'}" onerror="this.onerror=null;this.src='../Wn-icon.ico';" style="width:74px;height:74px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:4px;" />
+        <div style="flex:1;">
+          <input type="file" id="inp-upload-logo" accept="image/png, image/jpeg, image/webp" style="font-size:13px;margin-bottom:6px;" />
+          <div style="font-size:11.5px;color:#64748b;">แนะนำไฟล์ PNG พื้นหลังโปร่งใส หรือ JPG (ระบบจะย่อขนาดให้อัตโนมัติเพื่อความเร็ว)</div>
+          <button type="button" id="btn-clear-logo" class="btn-secondary" style="padding:3px 10px;font-size:11px;margin-top:6px;">ล้างโลโก้ (กลับไปใช้โลโก้หลัก)</button>
+          <input type="hidden" id="set-logo-data" value="${s.resort_logo_data || ''}" />
+        </div>
+      </div>
+
       <div class="form-grid-2">
         <div class="field-box"><label>ชื่อรีสอร์ท (ภาษาไทย)</label><input type="text" id="set-name-th" value="${s.resort_name_th || ''}" /></div>
         <div class="field-box"><label>ชื่อรีสอร์ท (ภาษาอังกฤษ)</label><input type="text" id="set-name-en" value="${s.resort_name_en || ''}" /></div>
@@ -1151,9 +1260,46 @@ async function renderResortInfoTab(area) {
     </div>
   `;
 
+  // ระบบอ่านและย่อขนาดรูปโลโก้อัตโนมัติ (ไม่ให้ฐานข้อมูลบวม)
+  document.getElementById('inp-upload-logo').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxSize = 260;
+        let w = img.width, h = img.height;
+        if (w > maxSize || h > maxSize) {
+          if (w > h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+          else { w = Math.round((w * maxSize) / h); h = maxSize; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/png');
+        document.getElementById('set-logo-data').value = dataUrl;
+        document.getElementById('preview-resort-logo').src = dataUrl;
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('btn-clear-logo').addEventListener('click', () => {
+    document.getElementById('set-logo-data').value = '';
+    document.getElementById('preview-resort-logo').src = 'wn-logo.png';
+    document.getElementById('inp-upload-logo').value = '';
+  });
+
   document.getElementById('btn-save-resort').addEventListener('click', async () => {
+    const logoData = document.getElementById('set-logo-data').value;
+    const nameTh = document.getElementById('set-name-th').value.trim();
     await window.wnApi.updateSettings({
-      resort_name_th: document.getElementById('set-name-th').value.trim(),
+      resort_logo_data: logoData,
+      resort_name_th: nameTh,
       resort_name_en: document.getElementById('set-name-en').value.trim(),
       resort_address: document.getElementById('set-address').value.trim(),
       resort_phone: document.getElementById('set-phone').value.trim(),
@@ -1166,10 +1312,36 @@ async function renderResortInfoTab(area) {
       bank_account_name: document.getElementById('set-acc-name').value.trim()
     });
     systemInfo = await window.wnApi.getSystemInfo();
-    document.getElementById('status-resort').textContent = systemInfo.settings.resort_name_th;
-    alert('บันทึกการตั้งค่าเรียบร้อยแล้ว');
+    document.getElementById('status-resort').textContent = nameTh;
+    document.getElementById('login-resort-name').textContent = nameTh || 'Wn-Stay App';
+    const brandTitle = document.querySelector('.brand-title');
+    if (brandTitle && nameTh) brandTitle.textContent = nameTh;
+    const topLogo = document.querySelector('.brand-logo');
+    const loginLogo = document.getElementById('login-resort-logo');
+    if (logoData) {
+      if (topLogo) {
+        topLogo.style.width = '44px'; //ขนาดโลโก้ 
+        topLogo.style.height = '44px'; //ขนาดโลโก้
+        topLogo.style.padding = '2px';
+        topLogo.style.overflow = 'hidden';
+        topLogo.style.flexShrink = '0';
+        topLogo.innerHTML = `<img src="${logoData}" style="width:100%;height:100%;object-fit:contain;border-radius:8px;background:#fff;" />`;
+      }
+      if (loginLogo) loginLogo.src = logoData;
+    } else {
+      if (topLogo) {
+        topLogo.style.width = '';
+        topLogo.style.height = '';
+        topLogo.style.padding = '';
+        topLogo.textContent = 'WN';
+      }
+      if (loginLogo) loginLogo.src = 'wn-logo.png';
+    }
+    alert('บันทึกการตั้งค่าและโลโก้เรียบร้อยแล้ว');
   });
 }
+
+
 
 // ================= 5. หน้าตัวเสริมจิ๊กซอว์ (Add-ons & Supabase Cloud Sync) =================
 async function renderAddonsStoreTab(area) {
