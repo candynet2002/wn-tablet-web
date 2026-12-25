@@ -401,20 +401,9 @@
 
     searchCustomers: async (keyword) => {
       const kw = (keyword || '').trim();
-      if (!kw) {
-        const recent = await sbGet('customers?order=visit_count.desc&limit=20');
-        return recent.map((c, idx) => ({
-          ...c,
-          id: c.id || idx + 1,
-          cus_id: c.cus_id || `CUS-${String(c.id || idx + 1).padStart(4, '0')}`,
-          nationality: c.nationality || 'ไทย',
-          occupation: c.occupation || ''
-        }));
-      }
-
-      // ค้นหาตรงจากฐานข้อมูล Supabase (รองรับลูกค้าหลักพัน-หลักหมื่นราย)
+      if (!kw) return [];
       const q = encodeURIComponent(`%${kw}%`);
-      const found = await sbGet(`customers?or=(cust_name.ilike.${q},cust_phone.ilike.${q},cus_id.ilike.${q})&order=visit_count.desc&limit=30`);
+      const found = await sbGet(`customers?or=(cust_name.ilike.${q},cust_phone.ilike.${q},cus_id.ilike.${q},cust_tax_id.ilike.${q})&order=visit_count.desc&limit=30`);
       return found.map((c, idx) => ({
         ...c,
         id: c.id || idx + 1,
@@ -434,6 +423,48 @@
         occupation: c.occupation || ''
       }));
     },
+
+    saveCustomer: async (cust) => {
+      const cfg = getSbCfg();
+      if (!cfg.url || !cfg.key) throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Cloud');
+      if (!cust.cust_name || cust.cust_name === 'ลูกค้าทั่วไป') return { success: true };
+
+      const cusId = cust.cus_id || `CUS-${Date.now().toString().slice(-4)}`;
+      await fetch(`${cfg.url}/rest/v1/customers?on_conflict=resort_id,cust_name`, {
+        method: 'POST',
+        headers: { ...sbHeaders(cfg.key), 'Prefer': 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify([{
+          resort_id: cfg.resortId,
+          cus_id: cusId,
+          cust_name: cust.cust_name.trim(),
+          cust_phone: cust.cust_phone || '',
+          cust_tax_id: cust.cust_tax_id || '',
+          cust_address: cust.cust_address || '',
+          nationality: cust.nationality || 'ไทย',
+          occupation: cust.occupation || '',
+          updated_at: new Date().toISOString()
+        }])
+      });
+
+      await queueTabletAction('SAVE_CUSTOMER', { ...cust, cus_id: cusId });
+      return { success: true, cus_id: cusId };
+    },
+
+    deleteCustomer: async (id) => {
+      const cfg = getSbCfg();
+      if (!cfg.url || !cfg.key) return { success: false };
+      const all = await sbGet('customers?order=visit_count.desc&limit=1000');
+      const target = all.find((c, idx) => String(c.id || idx + 1) === String(id));
+      if (target && target.cust_name) {
+        await fetch(`${cfg.url}/rest/v1/customers?resort_id=eq.${encodeURIComponent(cfg.resortId)}&cust_name=eq.${encodeURIComponent(target.cust_name)}`, {
+          method: 'DELETE',
+          headers: sbHeaders(cfg.key)
+        });
+        await queueTabletAction('DELETE_CUSTOMER', { cust_name: target.cust_name, cus_id: target.cus_id || '' });
+      }
+      return { success: true };
+    },
+
 
     getAllAccounts: async () => [],
     getLedgerList: async () => await sbGet('cashflow_ledger?order=local_id.desc&limit=100'),

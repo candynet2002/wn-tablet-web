@@ -615,14 +615,13 @@ async function renderBookingTab(area) {
         </div>
 
         <div class="section-heading">2. ข้อมูลผู้เข้าพัก / เจ้าภาพผู้จอง</div>
-        <div class="field-box" style="position:relative;background:#f0fdf4;padding:8px 10px;border-radius:8px;border:1px dashed #16a34a;">
-          <label style="color:#15803d;">ค้นหาลูกค้าเก่าจากฐานข้อมูล (พิมพ์ชื่อ, เบอร์โทร หรือรหัส CUS-)</label>
-          <input type="text" id="bk-search-customer" placeholder="พิมพ์ชื่อหรือเบอร์โทรลูกค้าเก่าเพื่อดึงข้อมูลอัตโนมัติ..." autocomplete="off" />
-          <div id="bk-customer-dropdown" class="hidden" style="position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #94a3b8;border-radius:6px;max-height:180px;overflow-y:auto;z-index:99;box-shadow:0 6px 14px rgba(0,0,0,0.15);"></div>
-        </div>
-
+		
         <div class="form-grid-2">
-          <div class="field-box"><label>ชื่อ-นามสกุล ผู้เข้าพัก / เจ้าภาพ *</label><input type="text" id="bk-cust-name" placeholder="ระบุชื่อ-นามสกุลจริง" required /></div>
+          <div class="field-box" style="position:relative;">
+            <label>ชื่อ-นามสกุล ผู้เข้าพัก / เจ้าภาพ * (พิมพ์เพื่อค้นหาลูกค้าเก่า หรือกรอกใหม่ได้ทันที)</label>
+            <input type="text" id="bk-cust-name" placeholder="พิมพ์ชื่อ-นามสกุล หรือชื่อบริษัท..." autocomplete="off" required />
+            <div id="bk-customer-dropdown" class="hidden" style="position:absolute;top:100%;left:0;right:0;background:#fff;border:1.5px solid #16a34a;border-radius:6px;max-height:190px;overflow-y:auto;z-index:99;box-shadow:0 6px 14px rgba(0,0,0,0.18);"></div>
+          </div>
           <div class="field-box"><label>เบอร์โทรศัพท์ *</label><input type="text" id="bk-cust-phone" placeholder="08X-XXX-XXXX" /></div>
         </div>
 
@@ -861,11 +860,11 @@ async function renderBookingTab(area) {
 
   recalculateTotals();
 
-  const searchCusInput = document.getElementById('bk-search-customer');
+  const custNameInput = document.getElementById('bk-cust-name');
   const cusDropdown = document.getElementById('bk-customer-dropdown');
-  searchCusInput.addEventListener('input', async () => {
-    const kw = searchCusInput.value.trim();
-    if (!kw) return cusDropdown.classList.add('hidden');
+  custNameInput.addEventListener('input', async () => {
+    const kw = custNameInput.value.trim();
+    if (kw.length < 2) return cusDropdown.classList.add('hidden');
     const matches = await window.wnApi.searchCustomers(kw);
     if (!matches || matches.length === 0) return cusDropdown.classList.add('hidden');
     cusDropdown.innerHTML = matches.map(c => `
@@ -878,16 +877,22 @@ async function renderBookingTab(area) {
     cusDropdown.querySelectorAll('.cus-opt-item').forEach(item => {
       item.addEventListener('click', () => {
         const c = JSON.parse(item.dataset.cus);
-        document.getElementById('bk-cust-name').value = c.cust_name || '';
+        custNameInput.value = c.cust_name || '';
         document.getElementById('bk-cust-phone').value = c.cust_phone || '';
         document.getElementById('bk-cust-taxid').value = c.cust_tax_id || '';
         document.getElementById('bk-nationality').value = c.nationality || 'ไทย';
         document.getElementById('bk-occupation').value = c.occupation || '';
         document.getElementById('bk-address').value = c.cust_address || '';
-        searchCusInput.value = `${c.cus_id} - ${c.cust_name}`;
         cusDropdown.classList.add('hidden');
       });
     });
+  });
+
+  // ซ่อนรายการแนะนำเมื่อคลิกพื้นที่อื่น
+  document.addEventListener('click', (e) => {
+    if (e.target !== custNameInput && !cusDropdown.contains(e.target)) {
+      cusDropdown.classList.add('hidden');
+    }
   });
 
   async function saveBookingRecord(printMode) {

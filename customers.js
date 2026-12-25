@@ -1,11 +1,11 @@
 // ================= โมดูลจัดการฐานข้อมูลลูกค้า (ตารางเต็มจอ + หน้าต่างลอย Modal Popup) =================
 
 async function renderCustomersTab(area) {
-  const customers = await window.wnApi.getAllCustomers();
+  let currentList = [];
 
   function buildRowsHtml(list) {
     if (!list || list.length === 0) {
-      return `<tr><td colspan="7" style="padding:22px;text-align:center;color:#64748b;">ไม่พบข้อมูลลูกค้าที่ค้นหา</td></tr>`;
+      return `<tr><td colspan="7" style="padding:26px;text-align:center;color:#64748b;">พิมพ์ชื่อ, ชื่อบริษัท, เบอร์โทร หรือรหัสลูกค้าในช่องด้านบนเพื่อค้นหาจากฐานข้อมูลทั้งหมด</td></tr>`;
     }
     return list.map(c => `
       <tr style="border-bottom:1px solid #e2e8f0;">
@@ -25,7 +25,7 @@ async function renderCustomersTab(area) {
 
   area.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
-      <h2>ฐานข้อมูลลูกค้า (Customer Directory) — ทั้งหมด ${customers.length} ราย</h2>
+      <h2>ฐานข้อมูลลูกค้า (Customer Directory)</h2>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button type="button" id="btn-open-new-cus" class="btn-primary" style="padding:8px 14px;font-size:13px;">+ เพิ่มลูกค้าใหม่</button>
         <button type="button" id="btn-cus-import" class="btn-secondary" style="padding:8px 12px;font-size:12.5px;">นำเข้าลูกค้าเก่า (SQLite / CSV)</button>
@@ -33,16 +33,14 @@ async function renderCustomersTab(area) {
       </div>
     </div>
 
-    <!-- แถบค้นหา (ไม่มีข้อความค้าง เปิดมาแสดงทั้งหมดทันที) -->
     <div class="card-box" style="margin-bottom:14px;padding:12px 16px;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <input type="text" id="cus-search-box" value="" autocomplete="off" placeholder="พิมพ์ชื่อ, เบอร์โทร หรือรหัส CUS- เพื่อค้นหา (ปล่อยว่างแล้วกดค้นหาเพื่อดูทั้งหมด)..." style="flex:1;min-width:260px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />
+        <input type="text" id="cus-search-box" value="" autocomplete="off" placeholder="พิมพ์คำค้นหา เช่น ชื่อ, บริษัท, เบอร์โทร หรือรหัส CUS- (แสดงเฉพาะรายชื่อที่เกี่ยวข้อง)..." style="flex:1;min-width:260px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />
         <button type="button" id="btn-cus-search" class="btn-primary" style="padding:8px 18px;font-size:13px;">ค้นหา</button>
-        <button type="button" id="btn-cus-show-all" class="btn-secondary" style="padding:8px 14px;font-size:13px;">แสดงทั้งหมด (${customers.length})</button>
+        <button type="button" id="btn-cus-clear" class="btn-secondary" style="padding:8px 14px;font-size:13px;">ล้างหน้าจอ</button>
       </div>
     </div>
 
-    <!-- ตารางรายชื่อลูกค้าแบบเต็มความกว้างหน้าจอ -->
     <div class="card-box">
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
@@ -57,31 +55,29 @@ async function renderCustomersTab(area) {
               <th style="padding:10px;text-align:center;width:120px;">จัดการ</th>
             </tr>
           </thead>
-          <tbody id="cus-table-tbody">${buildRowsHtml(customers)}</tbody>
+          <tbody id="cus-table-tbody">${buildRowsHtml([])}</tbody>
         </table>
       </div>
     </div>
   `;
 
-  // ฟังก์ชันกรองและผูกปุ่มในตาราง (รองรับลูกค้าหลักหมื่นราย)
   async function applyCustomerFilter() {
     const kw = document.getElementById('cus-search-box').value.trim();
     if (!kw) {
-      document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml(customers);
-      bindTableActionButtons();
+      currentList = [];
+      document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml([]);
       return;
     }
-    const matched = await window.wnApi.searchCustomers(kw);
-    document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml(matched);
+    currentList = await window.wnApi.searchCustomers(kw);
+    document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml(currentList);
     bindTableActionButtons();
   }
-
 
   function bindTableActionButtons() {
     document.querySelectorAll('.btn-edit-cus').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = parseInt(btn.dataset.id, 10);
-        const found = customers.find(x => x.id === id);
+        const found = currentList.find(x => x.id === id);
         if (found) openCustomerModal(found);
       });
     });
@@ -92,22 +88,19 @@ async function renderCustomersTab(area) {
         const name = btn.dataset.name;
         if (!confirm(`ยืนยันการลบข้อมูลลูกค้า "${name}" ออกจากฐานข้อมูลใช่หรือไม่?`)) return;
         await window.wnApi.deleteCustomer(id);
-        renderCustomersTab(area);
+        applyCustomerFilter();
       });
     });
   }
 
-  bindTableActionButtons();
-
-  // ปุ่มค้นหา และ ปุ่มแสดงทั้งหมด
+  document.getElementById('cus-search-box').addEventListener('input', applyCustomerFilter);
   document.getElementById('btn-cus-search').addEventListener('click', applyCustomerFilter);
-  document.getElementById('cus-search-box').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') applyCustomerFilter();
-  });
-  document.getElementById('btn-cus-show-all').addEventListener('click', () => {
+  document.getElementById('btn-cus-clear').addEventListener('click', () => {
     document.getElementById('cus-search-box').value = '';
     applyCustomerFilter();
   });
+
+  bindTableActionButtons();
 
   // หน้าต่างลอย (Modal Popup) สำหรับเพิ่มลูกค้าใหม่ และ แก้ไขข้อมูลลูกค้า
   function openCustomerModal(editData = null) {
@@ -201,11 +194,12 @@ async function renderCustomersTab(area) {
   });
 
   // ปุ่มส่งออกรายชื่อลูกค้าเป็นไฟล์ CSV
-  document.getElementById('btn-cus-export').addEventListener('click', () => {
-    if (!customers || customers.length === 0) return alert('ยังไม่มีข้อมูลลูกค้าให้ส่งออก');
+  document.getElementById('btn-cus-export').addEventListener('click', async () => {
+    const allCustomers = await window.wnApi.getAllCustomers();
+    if (!allCustomers || allCustomers.length === 0) return alert('ยังไม่มีข้อมูลลูกค้าให้ส่งออก');
     const headers = ['cus_id', 'cust_name', 'cust_phone', 'cust_tax_id', 'nationality', 'occupation', 'cust_address', 'visit_count'];
     const csvRows = [headers.join(',')];
-    customers.forEach(c => {
+    allCustomers.forEach(c => {
       const vals = headers.map(h => `"${String(c[h] || '').replace(/"/g, '""')}"`);
       csvRows.push(vals.join(','));
     });
@@ -218,3 +212,4 @@ async function renderCustomersTab(area) {
     URL.revokeObjectURL(url);
   });
 }
+
