@@ -134,14 +134,23 @@
 
     getStyleFiles: async () => {
       const list = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
-      for (let i = 1; i <= 50; i++) {
-        const fname = `style${String(i).padStart(3, '0')}.css`;
-        try {
-          const res = await fetch(fname, { method: 'HEAD' });
-          if (res.ok) list.push({ fileName: fname, label: `${i + 1}. ${fname}` });
-          else break;
-        } catch (e) { break; }
+      const candidates = [];
+      for (let i = 1; i <= 20; i++) {
+        candidates.push(`style${String(i).padStart(3, '0')}.css`); // style001.css - style020.css
+        candidates.push(`style${String(i).padStart(2, '0')}.css`);  // style01.css - style20.css
       }
+      // สแกนพร้อมกันทั้งหมดในเสี้ยววินาที (ไม่หยุดกลางคันแม้ข้ามเลข)
+      const checks = await Promise.all(
+        candidates.map(async (fname) => {
+          try {
+            const res = await fetch(fname, { method: 'HEAD' });
+            return res.ok ? fname : null;
+          } catch (e) { return null; }
+        })
+      );
+      checks.filter(Boolean).forEach((fname, idx) => {
+        list.push({ fileName: fname, label: `${idx + 2}. ${fname}` });
+      });
       return list;
     },
 

@@ -119,25 +119,30 @@ async function renderShiftHistoryReportTab(area) {
     const txRowsHtml = transactions.length === 0
       ? `<tr><td colspan="8" style="padding:18px;text-align:center;color:#64748b;">ยังไม่มีรายการรับ-จ่ายเงินในช่วงกะที่เลือก</td></tr>`
       : transactions.map((tx, idx) => {
+          const isCash = tx.payment_channel === 'CASH';
           const isOut = tx.direction === 'OUT';
-          const chBadge = tx.payment_channel === 'CASH'
-            ? '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;">เงินสด</span>'
-            : '<span style="background:#dbeafe;color:#1e40af;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;">เงินโอน</span>';
+          const formattedAmt = `${isOut ? '-' : '+'}${Number(tx.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿`;
+          const cashColor = isOut ? '#dc2626' : '#166534';
+          const transferColor = isOut ? '#dc2626' : '#1e40af';
+
           return `
             <tr style="border-bottom:1px solid #e2e8f0;">
               <td style="padding:8px;text-align:center;">${idx + 1}</td>
               <td style="padding:8px;font-size:12px;white-space:nowrap;">${(tx.occurred_at || '').slice(11, 16)} น.</td>
               <td style="padding:8px;"><b>${tx.doc_number || '-'}</b></td>
-              <td style="padding:8px;"><b>${tx.room_code || '-'}</b></td>
+              <td style="padding:8px;text-align:center;"><b>${tx.room_code || '-'}</b></td>
               <td style="padding:8px;">${tx.counterparty_name || '-'} <div style="font-size:11px;color:#64748b;">${tx.note || ''}</div></td>
               <td style="padding:8px;font-size:12px;"><b>${tx.staff_name || '-'}</b></td>
-              <td style="padding:8px;text-align:center;">${chBadge}</td>
-              <td style="padding:8px;text-align:right;font-weight:700;color:${isOut ? '#dc2626' : '#166534'};">
-                ${isOut ? '-' : '+'}${Number(tx.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+              <td style="padding:8px;text-align:right;font-weight:700;color:${isCash ? cashColor : '#cbd5e1'};">
+                ${isCash ? formattedAmt : '-'}
+              </td>
+              <td style="padding:8px;text-align:right;font-weight:700;color:${!isCash ? transferColor : '#cbd5e1'};">
+                ${!isCash ? formattedAmt : '-'}
               </td>
             </tr>
           `;
         }).join('');
+
 
     document.getElementById('shift-report-content').innerHTML = `
       <div style="margin-bottom:14px;">${shiftCardsHtml}</div>
@@ -447,27 +452,30 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
     </div>
 
     <table class="bill-table" style="margin-bottom:8px;font-size:11.5px;">
-      <thead>
-        <tr>
-          <th class="text-center" style="width:36px;">ที่</th>
-          <th style="width:58px;">เวลา</th>
-          <th style="width:95px;">เลขที่บิล</th>
-          <th class="text-center" style="width:45px;">ห้อง</th>
-          <th>รายการ / ชื่อลูกค้า</th>
-          <th class="text-right" style="width:82px;">เงินสด</th>
-          <th class="text-right" style="width:82px;">เงินโอน</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${txRowsHtml}
-      </tbody>
-      <tfoot>
-        <tr style="background:#f1f5f9;font-weight:800;">
-          <td colspan="5" class="text-right" style="color:#0f766e;">รวมยอดสุทธิประจำรายการ (เงินสด / เงินโอน):</td>
-          <td class="text-right" style="color:#166534;">${Number(summary.net_cash || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-          <td class="text-right" style="color:#1e40af;">${Number(summary.net_transfer || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-        </tr>
-      </tfoot>
+        <thead>
+          <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;">
+            <th style="padding:10px;text-align:center;width:45px;">ที่</th>
+            <th style="padding:10px;text-align:left;width:75px;">เวลา</th>
+            <th style="padding:10px;text-align:left;width:120px;">เลขที่บิล</th>
+            <th style="padding:10px;text-align:center;width:60px;">ห้อง</th>
+            <th style="padding:10px;text-align:left;">ลูกค้า / รายละเอียด</th>
+            <th style="padding:10px;text-align:left;width:140px;">ผู้ทำรายการ</th>
+            <th style="padding:10px;text-align:right;width:110px;color:#166534;">เงินสด</th>
+            <th style="padding:10px;text-align:right;width:110px;color:#1e40af;">เงินโอน</th>
+          </tr>
+        </thead>
+        <tbody>${txRows}</tbody>
+        <tfoot>
+          <tr style="background:#f1f5f9;font-weight:800;border-top:2px solid #cbd5e1;">
+            <td colspan="6" style="padding:10px;text-align:right;color:#0f766e;">รวมยอดสุทธิประจำรายการ (เงินสด / เงินโอน):</td>
+            <td style="padding:10px;text-align:right;color:${Number(summary.net_cash) < 0 ? '#dc2626' : '#166534'};">
+              ${Number(summary.net_cash || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+            </td>
+            <td style="padding:10px;text-align:right;color:${Number(summary.net_transfer) < 0 ? '#dc2626' : '#1e40af'};">
+              ${Number(summary.net_transfer || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+            </td>
+          </tr>
+        </tfoot>
     </table>
 
     <table class="bill-table" style="margin-bottom:8px;font-size:12px;">
@@ -501,7 +509,6 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
 
   openCleanPrintWindow(bodyHtml, transactions.length + 4);
 }
-
 
 // 3. หน้ารายงานรายได้ & สมุดทะเบียนผู้พัก ร.ร. 3 (CEO / SYSADMIN ONLY)
 async function renderCeoReportTab(area) {
