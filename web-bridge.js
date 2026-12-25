@@ -1,5 +1,6 @@
 // ================= WEB-BRIDGE.JS (ฉบับสมบูรณ์ 100% รองรับ Multi-Room + ผังห้องหน้าจอง) =================
 (function () {
+  if (window.wnApi) return;
   function getSbCfg() {
     return {
       // สามารถนำ URL และ Anon Key ของคุณยักษ์มาวางในช่อง '' ด้านล่างนี้ได้เลย เพื่อไม่ต้องกรอกใหม่ในเครื่องอื่น
@@ -124,18 +125,33 @@
   });
 
   window.wnApi = {
-    getSystemInfo: async () => ({
-      appName: 'Wn-stay-App V1.0 (Tablet Cloud)',
-      settings: {
-        resort_name_th: 'วรรณา การ์เด้น รีสอร์ท',
-        resort_name_en: 'Wanna Garden Resort',
-        default_opening_cash: '1000',
-        active_theme: localStorage.getItem('wn_web_theme') || 'style.css',
-        supabase_url: getSbCfg().url,
-        supabase_anon_key: getSbCfg().key,
-        resort_id: getSbCfg().resortId
-      }
-    }),
+    getSystemInfo: async () => {
+      const cfg = getSbCfg();
+      return {
+        dbPath: 'Supabase Cloud (Online Mode)',
+        attachmentsDir: '',
+        settings: {
+          resort_id: cfg.resortId || 'WN_SUKHOTHAI',
+          resort_name_th: localStorage.getItem('wn_resort_name_th') || 'วรรณา การ์เด้น รีสอร์ท',
+          resort_name_en: localStorage.getItem('wn_resort_name_en') || 'Wanna Garden Resort',
+          resort_address: localStorage.getItem('wn_resort_address') || '',
+          resort_phone: localStorage.getItem('wn_resort_phone') || '',
+          resort_tax_id: localStorage.getItem('wn_resort_tax_id') || '',
+          resort_logo_data: localStorage.getItem('wn_resort_logo_data') || '',
+          resort_bill_logo_data: localStorage.getItem('wn_resort_bill_logo_data') || '',
+          theme_color: localStorage.getItem('wn_theme_color') || 'emerald',
+          ui_style: localStorage.getItem('wn_ui_style') || 'style.css',
+          standard_checkout_time: '12:00',
+          checkout_warn_minutes: '30',
+          short_time_hours: '2',
+          supabase_url: cfg.url,
+          supabase_anon_key: cfg.key
+        },
+        modules: [
+          { module_code: 'ADDON_ONLINE_SYNC', module_name: 'ซิงค์ฐานข้อมูล Cloud & Tablet ออนไลน์', is_enabled: 1 }
+        ]
+      };
+    },
 
     getStyleFiles: async () => {
       const list = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
@@ -169,48 +185,43 @@
     },
 
     login: async ({ username, password }) => {
-      const u = (username || '').trim().toLowerCase();
-      const p = (password || '').trim();
-      let activeShift = { id: 1, shift_code: 'DAY', business_date: localIsoDate(0), opening_cash: 1000, status: 'OPEN', staff_name: 'พนักงาน' };
-      try {
-        const shifts = await sbGet('shifts?status=eq.OPEN&order=local_id.desc&limit=1');
-        if (Array.isArray(shifts) && shifts.length > 0) {
-          activeShift = {
-            id: shifts[0].local_id || shifts[0].id || 1,
-            shift_code: shifts[0].shift_code || 'DAY',
-            business_date: shifts[0].business_date || localIsoDate(0),
-            opening_cash: Number(shifts[0].opening_cash || 1000),
-            status: 'OPEN',
-            staff_name: shifts[0].staff_name || 'พนักงาน'
-          };
-        }
-      } catch (e) {}
-
-      let userObj = null;
-      if (u === 'admin' && (p === '1234' || p === '9999')) {
-        userObj = { id: 1, username: 'admin', full_name: 'ผู้ดูแลระบบ (Admin)', role: 'ADMIN' };
-      } else if ((u === 'ceo' || u === 'yak') && (p === '1234' || p === '9999')) {
-        userObj = { id: 2, username: u, full_name: 'คุณยักษ์ (CEO)', role: 'CEO' };
-      } else if ((u === 'staff' || u === 'front') && p === '1234') {
-        userObj = { id: 3, username: u, full_name: 'พนักงานเคาน์เตอร์ (Tablet)', role: 'STAFF' };
+      const cfg = getSbCfg();
+      if (!cfg.url || !cfg.key) {
+        return { success: false, message: 'กรุณากดปุ่ม ⚙️ ตั้งค่าการเชื่อมต่อ Supabase Cloud มุมขวาล่างก่อนเข้าสู่ระบบ' };
       }
 
-      if (userObj) {
-        return {
-          success: true,
-          user: userObj,
-          currentUser: userObj,
-          shift: activeShift,
-          currentShift: activeShift,
-          activeShift: activeShift,
-          drawerShift: activeShift,
-          shiftInfo: activeShift,
-          drawer: activeShift,
-          data: { user: userObj, shift: activeShift, currentShift: activeShift }
-        };
+      // เข้ารหัส SHA-256 แบบเดียวกับ database/db.js ของเครื่องแม่
+      const msgBuffer = new TextEncoder().encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const passHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+
+      const users = await sbGet(`users?username=eq.${encodeURIComponent(username.trim())}`);
+      if (!users || users.length === 0) {
+        return { success: false, message: 'ไม่พบชื่อผู้ใช้งานนี้ในระบบ (หรือเครื่องแม่ยังไม่ได้ซิงก์รายชื่อขึ้น Cloud)' };
       }
-      return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+
+      const u = users[0];
+      if (Number(u.is_active) !== 1) {
+        return { success: false, message: 'บัญชีผู้ใช้งานนี้ถูกปิดการใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ' };
+      }
+      if (u.password_hash !== passHash) {
+        return { success: false, message: 'รหัสผ่านไม่ถูกต้อง' };
+      }
+
+      const shifts = await sbGet('shifts?status=eq.OPEN&order=local_id.desc&limit=1');
+      const activeShift = shifts[0]
+        ? { id: shifts[0].local_id, shift_code: shifts[0].shift_code, shift_type: shifts[0].shift_type }
+        : { id: 0, shift_code: 'ONLINE-CLOUD', shift_type: 'DAY' };
+
+      return {
+        success: true,
+        user: { id: u.id, username: u.username, full_name: u.full_name, role: u.role },
+        activeShift,
+        handoverRequired: null
+      };
     },
+
 
     getAllRooms: async () => {
       const [rooms, bills] = await Promise.all([
@@ -396,8 +407,48 @@
 
     saveAddon: async () => ({ success: true }),
     deleteAddon: async () => ({ success: true }),
-    getAllUsers: async () => [],
-    saveUser: async () => ({ success: true }),
+	
+    getAllUsers: async () => {
+      const list = await sbGet('users?order=id.asc');
+      return list.map((u, idx) => ({ ...u, id: u.id || idx + 1 }));
+    },
+
+    saveUser: async (data) => {
+      const cfg = getSbCfg();
+      if (!cfg.url || !cfg.key) throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Cloud');
+      const isActive = data.is_active !== undefined ? Number(data.is_active) : 1;
+
+      let passHash = '';
+      if (data.password) {
+        const msgBuffer = new TextEncoder().encode(data.password);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        passHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      const upsertObj = {
+        resort_id: cfg.resortId,
+        username: data.username.trim(),
+        full_name: data.full_name.trim(),
+        role: data.role || 'STAFF',
+        is_active: isActive,
+        updated_at: new Date().toISOString()
+      };
+      if (passHash) upsertObj.password_hash = passHash;
+      else if (!data.id) {
+        const defBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('1234'));
+        upsertObj.password_hash = Array.from(new Uint8Array(defBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      await fetch(`${cfg.url}/rest/v1/users?on_conflict=resort_id,username`, {
+        method: 'POST',
+        headers: { ...sbHeaders(cfg.key), 'Prefer': 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify([upsertObj])
+      });
+
+      await queueTabletAction('SAVE_USER', data);
+      return { success: true };
+    },
+
 
     searchCustomers: async (keyword) => {
       const kw = (keyword || '').trim();
