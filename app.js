@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (loginLogo) loginLogo.src = systemInfo.settings.resort_logo_data;
       const topLogo = document.querySelector('.brand-logo');
       if (topLogo) {
-        topLogo.style.width = '62x'; //ขนาดโลโก้
+        topLogo.style.width = '62px'; //ขนาดโลโก้
         topLogo.style.height = '62px';//ขนาดโลโก้
         topLogo.style.padding = '2px';
         topLogo.style.overflow = 'hidden';

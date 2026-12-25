@@ -126,10 +126,6 @@
     openModal();
   });
 
-    const cfg = getSbCfg();
-    if (!cfg.url || !cfg.key) openModal();
-  });
-
   window.wnApi = {
     getSystemInfo: async () => {
       const cfg = getSbCfg();
@@ -180,7 +176,6 @@
       }
       return list;
     },
-
 
     updateSettings: async (updates) => {
       if (updates.active_theme) localStorage.setItem('wn_web_theme', updates.active_theme);
