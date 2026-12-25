@@ -70,6 +70,9 @@
 
   // หน้าต่างฟอร์มตั้งค่า Supabase Cloud
   window.addEventListener('DOMContentLoaded', () => {
+    const cfg = getSbCfg();
+    if (cfg.url && cfg.key) return;
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.innerHTML = '☁️ ตั้งค่า Cloud';
@@ -103,10 +106,10 @@
     document.body.appendChild(modal);
 
     const openModal = () => {
-      const cfg = getSbCfg();
-      document.getElementById('wb-inp-url').value = cfg.url;
-      document.getElementById('wb-inp-key').value = cfg.key;
-      document.getElementById('wb-inp-resort').value = cfg.resortId || 'WN_SUKHOTHAI';
+      const curCfg = getSbCfg();
+      document.getElementById('wb-inp-url').value = curCfg.url;
+      document.getElementById('wb-inp-key').value = curCfg.key;
+      document.getElementById('wb-inp-resort').value = curCfg.resortId || 'WN_SUKHOTHAI';
       modal.style.display = 'flex';
     };
 
@@ -119,6 +122,9 @@
       alert('✅ บันทึกการตั้งค่า Cloud เรียบร้อย กำลังรีโหลดหน้าจอ...');
       location.reload();
     };
+
+    openModal();
+  });
 
     const cfg = getSbCfg();
     if (!cfg.url || !cfg.key) openModal();
@@ -187,25 +193,19 @@
     login: async ({ username, password }) => {
       const cfg = getSbCfg();
       if (!cfg.url || !cfg.key) {
-        return { success: false, message: 'กรุณากดปุ่ม ⚙️ ตั้งค่าการเชื่อมต่อ Supabase Cloud มุมขวาล่างก่อนเข้าสู่ระบบ' };
+        return { success: false, message: 'กรุณากดปุ่ม ☁️ ตั้งค่า Cloud มุมขวาล่างก่อนเข้าสู่ระบบ' };
       }
-
-      // เข้ารหัส SHA-256 แบบเดียวกับ database/db.js ของเครื่องแม่
-      const msgBuffer = new TextEncoder().encode(password);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const passHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 
       const users = await sbGet(`users?username=eq.${encodeURIComponent(username.trim())}`);
       if (!users || users.length === 0) {
-        return { success: false, message: 'ไม่พบชื่อผู้ใช้งานนี้ในระบบ (หรือเครื่องแม่ยังไม่ได้ซิงก์รายชื่อขึ้น Cloud)' };
+        return { success: false, message: 'ไม่พบชื่อผู้ใช้งานนี้ในระบบ (กรุณากดซิงก์ข้อมูลที่เครื่องแม่ก่อน)' };
       }
 
       const u = users[0];
       if (Number(u.is_active) !== 1) {
         return { success: false, message: 'บัญชีผู้ใช้งานนี้ถูกปิดการใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ' };
       }
-      if (u.password_hash !== passHash) {
+      if (u.password_hash !== password) {
         return { success: false, message: 'รหัสผ่านไม่ถูกต้อง' };
       }
 
@@ -221,7 +221,6 @@
         handoverRequired: null
       };
     },
-
 
     getAllRooms: async () => {
       const [rooms, bills] = await Promise.all([
@@ -418,13 +417,6 @@
       if (!cfg.url || !cfg.key) throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Cloud');
       const isActive = data.is_active !== undefined ? Number(data.is_active) : 1;
 
-      let passHash = '';
-      if (data.password) {
-        const msgBuffer = new TextEncoder().encode(data.password);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-        passHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-
       const upsertObj = {
         resort_id: cfg.resortId,
         username: data.username.trim(),
@@ -433,11 +425,8 @@
         is_active: isActive,
         updated_at: new Date().toISOString()
       };
-      if (passHash) upsertObj.password_hash = passHash;
-      else if (!data.id) {
-        const defBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('1234'));
-        upsertObj.password_hash = Array.from(new Uint8Array(defBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
+      if (data.password) upsertObj.password_hash = data.password;
+      else if (!data.id) upsertObj.password_hash = '1234';
 
       await fetch(`${cfg.url}/rest/v1/users?on_conflict=resort_id,username`, {
         method: 'POST',
@@ -448,6 +437,7 @@
       await queueTabletAction('SAVE_USER', data);
       return { success: true };
     },
+
 
 
     searchCustomers: async (keyword) => {

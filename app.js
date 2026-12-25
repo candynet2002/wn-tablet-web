@@ -23,8 +23,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (loginLogo) loginLogo.src = systemInfo.settings.resort_logo_data;
       const topLogo = document.querySelector('.brand-logo');
       if (topLogo) {
-        topLogo.style.width = '60px'; //ขนาดโลโก้
-        topLogo.style.height = '60px';//ขนาดโลโก้
+        topLogo.style.width = '62x'; //ขนาดโลโก้
+        topLogo.style.height = '62px';//ขนาดโลโก้
         topLogo.style.padding = '2px';
         topLogo.style.overflow = 'hidden';
         topLogo.style.flexShrink = '0';
@@ -1224,14 +1224,26 @@ async function renderResortInfoTab(area) {
   area.innerHTML = `
     <h2 style="margin-bottom:14px;">ตั้งค่าข้อมูลรีสอร์ท โลโก้ บัญชีรับโอน และเวลาแจ้งเตือนเช็กเอาต์</h2>
     <div class="card-box" style="max-width:740px;">
-      <div class="section-heading">โลโก้ของรีสอร์ท / โรงแรม (แสดงหน้าล็อกอิน, มุมบนโปรแกรม และหัวใบเสร็จ A5)</div>
-      <div style="display:flex;align-items:center;gap:16px;background:#f8fafc;padding:12px 16px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:16px;">
-        <img id="preview-resort-logo" src="${s.resort_logo_data || 'wn-logo.png'}" onerror="this.onerror=null;this.src='../Wn-icon.ico';" style="width:74px;height:74px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:4px;" />
-        <div style="flex:1;">
-          <input type="file" id="inp-upload-logo" accept="image/png, image/jpeg, image/webp" style="font-size:13px;margin-bottom:6px;" />
-          <div style="font-size:11.5px;color:#64748b;">แนะนำไฟล์ PNG พื้นหลังโปร่งใส หรือ JPG (ระบบจะย่อขนาดให้อัตโนมัติเพื่อความเร็ว)</div>
-          <button type="button" id="btn-clear-logo" class="btn-secondary" style="padding:3px 10px;font-size:11px;margin-top:6px;">ล้างโลโก้ (กลับไปใช้โลโก้หลัก)</button>
-          <input type="hidden" id="set-logo-data" value="${s.resort_logo_data || ''}" />
+      <div class="section-heading">โลโก้ของรีสอร์ท / โรงแรม (แยก 2 แบบ: สีสันสำหรับหน้าแอป และ ขาว-ดำสำหรับหัวบิล)</div>
+      <div class="form-grid-2" style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:12px;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #cbd5e1;">
+          <img id="preview-resort-logo" src="${s.resort_logo_data || 'wn-logo.png'}" onerror="this.onerror=null;this.src='../Wn-icon.ico';" style="width:64px;height:64px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:4px;" />
+          <div style="flex:1;">
+            <div style="font-size:12.5px;font-weight:700;color:#0f766e;margin-bottom:4px;">1. โลโก้หน้าแอป &amp; ล็อกอิน (แบบสี)</div>
+            <input type="file" id="inp-upload-logo" accept="image/png, image/jpeg, image/webp" style="font-size:11.5px;width:100%;" />
+            <button type="button" id="btn-clear-logo" class="btn-secondary" style="padding:2px 8px;font-size:11px;margin-top:5px;">ล้างโลโก้สี</button>
+            <input type="hidden" id="set-logo-data" value="${s.resort_logo_data || ''}" />
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #cbd5e1;">
+          <img id="preview-bill-logo" src="${s.resort_bill_logo_data || s.resort_logo_data || 'wn-logo.png'}" onerror="this.onerror=null;this.src='../Wn-icon.ico';" style="width:64px;height:64px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:4px;" />
+          <div style="flex:1;">
+            <div style="font-size:12.5px;font-weight:700;color:#1e293b;margin-bottom:4px;">2. โลโก้หัวใบเสร็จ A5 (ขาว-ดำ / ลายเส้น)</div>
+            <input type="file" id="inp-upload-bill-logo" accept="image/png, image/jpeg, image/webp" style="font-size:11.5px;width:100%;" />
+            <button type="button" id="btn-clear-bill-logo" class="btn-secondary" style="padding:2px 8px;font-size:11px;margin-top:5px;">ล้างโลโก้หัวบิล</button>
+            <input type="hidden" id="set-bill-logo-data" value="${s.resort_bill_logo_data || ''}" />
+          </div>
         </div>
       </div>
 
@@ -1260,33 +1272,37 @@ async function renderResortInfoTab(area) {
     </div>
   `;
 
-  // ระบบอ่านและย่อขนาดรูปโลโก้อัตโนมัติ (ไม่ให้ฐานข้อมูลบวม)
-  document.getElementById('inp-upload-logo').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxSize = 260;
-        let w = img.width, h = img.height;
-        if (w > maxSize || h > maxSize) {
-          if (w > h) { h = Math.round((h * maxSize) / w); w = maxSize; }
-          else { w = Math.round((w * maxSize) / h); h = maxSize; }
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL('image/png');
-        document.getElementById('set-logo-data').value = dataUrl;
-        document.getElementById('preview-resort-logo').src = dataUrl;
+  // ฟังก์ชันย่อรูปภาพอัตโนมัติ (ใช้ร่วมกันทั้งโลโก้แอป และ โลโก้หัวบิล)
+  function bindLogoUploader(fileInputId, hiddenInputId, previewImgId) {
+    document.getElementById(fileInputId).addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSize = 260;
+          let w = img.width, h = img.height;
+          if (w > maxSize || h > maxSize) {
+            if (w > h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+            else { w = Math.round((w * maxSize) / h); h = maxSize; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/png');
+          document.getElementById(hiddenInputId).value = dataUrl;
+          document.getElementById(previewImgId).src = dataUrl;
+        };
+        img.src = ev.target.result;
       };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
+      reader.readAsDataURL(file);
+    });
+  }
+
+  bindLogoUploader('inp-upload-logo', 'set-logo-data', 'preview-resort-logo');
+  bindLogoUploader('inp-upload-bill-logo', 'set-bill-logo-data', 'preview-bill-logo');
 
   document.getElementById('btn-clear-logo').addEventListener('click', () => {
     document.getElementById('set-logo-data').value = '';
@@ -1294,11 +1310,19 @@ async function renderResortInfoTab(area) {
     document.getElementById('inp-upload-logo').value = '';
   });
 
+  document.getElementById('btn-clear-bill-logo').addEventListener('click', () => {
+    document.getElementById('set-bill-logo-data').value = '';
+    document.getElementById('preview-bill-logo').src = document.getElementById('set-logo-data').value || 'wn-logo.png';
+    document.getElementById('inp-upload-bill-logo').value = '';
+  });
+
   document.getElementById('btn-save-resort').addEventListener('click', async () => {
     const logoData = document.getElementById('set-logo-data').value;
+    const billLogoData = document.getElementById('set-bill-logo-data').value;
     const nameTh = document.getElementById('set-name-th').value.trim();
     await window.wnApi.updateSettings({
       resort_logo_data: logoData,
+      resort_bill_logo_data: billLogoData,
       resort_name_th: nameTh,
       resort_name_en: document.getElementById('set-name-en').value.trim(),
       resort_address: document.getElementById('set-address').value.trim(),
@@ -1320,8 +1344,8 @@ async function renderResortInfoTab(area) {
     const loginLogo = document.getElementById('login-resort-logo');
     if (logoData) {
       if (topLogo) {
-        topLogo.style.width = '44px'; //ขนาดโลโก้ 
-        topLogo.style.height = '44px'; //ขนาดโลโก้
+        topLogo.style.width = '62px';//ขนาดโลโก้
+        topLogo.style.height = '62px';//ขนาดโลโก้
         topLogo.style.padding = '2px';
         topLogo.style.overflow = 'hidden';
         topLogo.style.flexShrink = '0';
@@ -1340,8 +1364,6 @@ async function renderResortInfoTab(area) {
     alert('บันทึกการตั้งค่าและโลโก้เรียบร้อยแล้ว');
   });
 }
-
-
 
 // ================= 5. หน้าตัวเสริมจิ๊กซอว์ (Add-ons & Supabase Cloud Sync) =================
 async function renderAddonsStoreTab(area) {
@@ -1453,41 +1475,163 @@ async function renderAddonsStoreTab(area) {
 }
 
 
-// ================= 6. หน้าจัดการบัญชีผู้ใช้งาน (3 สิทธิ์) =================
+// ================= 6. หน้าจัดการผู้ใช้งาน (3 สิทธิ์: SYSADMIN / CEO / STAFF) =================
 async function renderUsersTab(area) {
   const users = await window.wnApi.getAllUsers();
-  let rows = users.map(u => `
-    <tr style="border-bottom:1px solid #e2e8f0;">
-      <td style="padding:8px;"><b>${u.username}</b></td>
-      <td style="padding:8px;">${u.full_name}</td>
-      <td style="padding:8px;">${u.role}</td>
-      <td style="padding:8px;">${u.is_active === 1 ? 'ใช้งานปกติ' : 'ระงับ'}</td>
-    </tr>
-  `).join('');
+  const rowsHtml = users.map(u => {
+    const isActive = Number(u.is_active) === 1;
+    const isMainAdmin = u.username === 'admin';
+    return `
+      <tr style="border-bottom:1px solid #e2e8f0;${!isActive ? 'opacity:0.55;background:#f8fafc;' : ''}">
+        <td style="padding:10px;"><b>${u.username}</b></td>
+        <td style="padding:10px;">${u.full_name}</td>
+        <td style="padding:10px;">${u.role}</td>
+        <td style="padding:10px;">
+          <span style="padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;${isActive ? 'background:#dcfce7;color:#166534;' : 'background:#fee2e2;color:#991b1b;'}">
+            ${isActive ? 'ใช้งานปกติ' : 'ปิดใช้งาน'}
+          </span>
+        </td>
+        <td style="padding:10px;text-align:center;white-space:nowrap;">
+          <button type="button" class="btn-secondary btn-edit-user" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">แก้ไข / เปลี่ยนรหัส</button>
+          ${!isMainAdmin ? `
+            <button type="button" class="${isActive ? 'btn-danger' : 'btn-primary'} btn-toggle-user" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">
+              ${isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+            </button>
+          ` : ''}
+        </td>
+      </tr>
+    `;
+  }).join('');
 
   area.innerHTML = `
     <h2 style="margin-bottom:14px;">จัดการบัญชีผู้ใช้งานระบบ (SysAdmin / CEO / Staff)</h2>
-    <div class="card-box" style="max-width:760px;">
-      <div class="form-grid-3" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:14px;">
-        <div class="field-box"><label>Username *</label><input type="text" id="usr-username" placeholder="เช่น staff2" /></div>
+    <div class="card-box" style="max-width:860px;">
+      <div class="form-grid-3">
+        <div class="field-box"><label>Username *</label><input type="text" id="usr-name" placeholder="เช่น staff2" /></div>
         <div class="field-box"><label>รหัสผ่าน *</label><input type="text" id="usr-pass" value="1234" /></div>
-        <div class="field-box"><label>ชื่อ-สกุล *</label><input type="text" id="usr-name" placeholder="ชื่อพนักงาน" /></div>
-        <div class="field-box"><label>สิทธิ์การใช้งาน</label><select id="usr-role"><option value="STAFF">STAFF (พนักงานหน้างาน)</option><option value="CEO">CEO (ผู้บริหาร/เจ้าของ)</option><option value="SYSADMIN">SYSADMIN (แอดมินระบบ)</option></select></div>
-        <div class="field-box" style="justify-content:flex-end;"><button type="button" id="btn-add-user" class="btn-primary">เพิ่มผู้ใช้งาน</button></div>
+        <div class="field-box"><label>ชื่อ-สกุล *</label><input type="text" id="usr-full" placeholder="ชื่อพนักงาน" /></div>
       </div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
-        <thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;"><th style="padding:8px;text-align:left;">Username</th><th style="padding:8px;text-align:left;">ชื่อ-สกุล</th><th style="padding:8px;text-align:left;">ตำแหน่งสิทธิ์</th><th style="padding:8px;text-align:left;">สถานะ</th></tr></thead>
-        <tbody>${rows}</tbody>
+      <div class="form-grid-2">
+        <div class="field-box">
+          <label>สิทธิ์การใช้งาน</label>
+          <select id="usr-role">
+            <option value="STAFF">STAFF (พนักงานหน้างาน)</option>
+            <option value="CEO">CEO (ผู้บริหารดูภาพรวม)</option>
+            <option value="SYSADMIN">SYSADMIN (ผู้ดูแลระบบสูงสุด)</option>
+          </select>
+        </div>
+        <div class="field-box" style="display:flex;align-items:flex-end;">
+          <button type="button" id="btn-save-usr" class="btn-primary" style="width:100%;">เพิ่มผู้ใช้งานใหม่</button>
+        </div>
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;">
+        <thead>
+          <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
+            <th style="padding:10px;text-align:left;">Username</th>
+            <th style="padding:10px;text-align:left;">ชื่อ-สกุล</th>
+            <th style="padding:10px;text-align:left;">ตำแหน่งสิทธิ์</th>
+            <th style="padding:10px;text-align:left;">สถานะ</th>
+            <th style="padding:10px;text-align:center;">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
       </table>
     </div>
   `;
 
-  document.getElementById('btn-add-user').addEventListener('click', async () => {
-    const username = document.getElementById('usr-username').value.trim();
-    const fullName = document.getElementById('usr-name').value.trim();
-    if (!username || !fullName) return alert('กรุณากรอก Username และชื่อ-สกุล');
-    await window.wnApi.saveUser({ username, password: document.getElementById('usr-pass').value.trim() || '1234', full_name: fullName, role: document.getElementById('usr-role').value });
-    renderTabContent('tab-users');
+  // เพิ่มผู้ใช้งานใหม่
+  document.getElementById('btn-save-usr').addEventListener('click', async () => {
+    const username = document.getElementById('usr-name').value.trim();
+    const password = document.getElementById('usr-pass').value.trim();
+    const fullName = document.getElementById('usr-full').value.trim();
+    const role = document.getElementById('usr-role').value;
+    if (!username || !password || !fullName) return alert('กรุณากรอกข้อมูลให้ครบ');
+    await window.wnApi.saveUser({ username, password, full_name: fullName, role, is_active: 1 });
+    renderUsersTab(area);
+  });
+
+  // ปิด / เปิดใช้งานบัญชีพนักงาน
+  area.querySelectorAll('.btn-toggle-user').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.id);
+      const u = users.find(x => x.id === id);
+      if (!u) return;
+      const nextActive = Number(u.is_active) === 1 ? 0 : 1;
+      const actionTxt = nextActive === 0 ? 'ปิดใช้งาน' : 'เปิดใช้งาน';
+      if (!confirm(`ยืนยันการ${actionTxt}บัญชี "${u.username} (${u.full_name})" ใช่หรือไม่?`)) return;
+      await window.wnApi.saveUser({
+        id: u.id,
+        username: u.username,
+        full_name: u.full_name,
+        role: u.role,
+        is_active: nextActive
+      });
+      renderUsersTab(area);
+    });
+  });
+
+  // หน้าต่างแก้ไขชื่อ / เปลี่ยนรหัสผ่าน / เปลี่ยนสิทธิ์
+  area.querySelectorAll('.btn-edit-user').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const u = users.find(x => x.id === id);
+      if (!u) return;
+
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.style.zIndex = '9999';
+      backdrop.innerHTML = `
+        <div class="modal-box" style="max-width:440px;">
+          <h3 style="margin-bottom:12px;">แก้ไขข้อมูล / เปลี่ยนรหัสผ่านผู้ใช้งาน</h3>
+          <div class="field-box">
+            <label>Username (ชื่อเข้าระบบ) *</label>
+            <input type="text" id="edit-usr-name" value="${u.username}" ${u.username === 'admin' ? 'readonly style="background:#f1f5f9;"' : ''} />
+          </div>
+          <div class="field-box">
+            <label>ชื่อ-สกุล พนักงาน *</label>
+            <input type="text" id="edit-usr-full" value="${u.full_name}" />
+          </div>
+          <div class="field-box">
+            <label>ตั้งรหัสผ่านใหม่ (เว้นว่างไว้หากไม่ต้องการเปลี่ยนรหัสเดิม)</label>
+            <input type="text" id="edit-usr-pass" placeholder="พิมพ์รหัสผ่านใหม่..." />
+          </div>
+          <div class="field-box">
+            <label>ตำแหน่งสิทธิ์</label>
+            <select id="edit-usr-role" ${u.username === 'admin' ? 'disabled' : ''}>
+              <option value="STAFF" ${u.role === 'STAFF' ? 'selected' : ''}>STAFF (พนักงานหน้างาน)</option>
+              <option value="CEO" ${u.role === 'CEO' ? 'selected' : ''}>CEO (ผู้บริหารดูภาพรวม)</option>
+              <option value="SYSADMIN" ${u.role === 'SYSADMIN' ? 'selected' : ''}>SYSADMIN (ผู้ดูแลระบบสูงสุด)</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+            <button type="button" id="btn-cancel-edit-usr" class="btn-secondary">ยกเลิก</button>
+            <button type="button" id="btn-confirm-edit-usr" class="btn-primary">บันทึกการเปลี่ยนแปลง</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.querySelector('#btn-cancel-edit-usr').addEventListener('click', () => backdrop.remove());
+      backdrop.querySelector('#btn-confirm-edit-usr').addEventListener('click', async () => {
+        const newUsername = backdrop.querySelector('#edit-usr-name').value.trim();
+        const newFull = backdrop.querySelector('#edit-usr-full').value.trim();
+        const newPass = backdrop.querySelector('#edit-usr-pass').value.trim();
+        const newRole = backdrop.querySelector('#edit-usr-role').value;
+        if (!newUsername || !newFull) return alert('กรุณากรอก Username และชื่อ-สกุลให้ครบ');
+
+        await window.wnApi.saveUser({
+          id: u.id,
+          username: newUsername,
+          password: newPass,
+          full_name: newFull,
+          role: newRole,
+          is_active: Number(u.is_active)
+        });
+        backdrop.remove();
+        renderUsersTab(area);
+      });
+    });
   });
 }
 
