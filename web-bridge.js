@@ -37,13 +37,17 @@
   async function queueTabletAction(actionType, payload, staffName = 'Tablet') {
     const cfg = getSbCfg();
     if (!cfg.url || !cfg.key) throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Cloud');
+    const enrichedPayload = {
+      ...payload,
+      client_timestamp: new Date().toISOString()
+    };
     const res = await fetch(`${cfg.url}/rest/v1/tablet_actions`, {
       method: 'POST',
       headers: sbHeaders(cfg.key),
       body: JSON.stringify({
         resort_id: cfg.resortId,
         action_type: actionType,
-        payload,
+        payload: enrichedPayload,
         staff_name: staffName,
         status: 'PENDING'
       })
@@ -51,6 +55,7 @@
     if (!res.ok) throw new Error(await res.text());
     return await res.json();
   }
+
 
   async function patchRoomCloud(roomCode, status) {
     const cfg = getSbCfg();
@@ -419,6 +424,9 @@
     ],
     toggleAddonModule: async () => ({ success: true }),
     getPendingSyncOutbox: async () => [],
-    runSupabaseSyncNow: async () => ({ status: 'success', time: new Date().toLocaleTimeString('th-TH') })
+    runSupabaseSyncNow: async () => ({ status: 'success', time: new Date().toLocaleTimeString('th-TH') }),
+    getSyncConflicts: async () => [],
+    resolveSyncConflict: async () => ({ success: true })
   };
 })();
+
