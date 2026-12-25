@@ -1,0 +1,24 @@
+{
+  "name": "วรรณา การ์เด้น รีสอร์ท (WN-STAY)",
+  "short_name": "WN-STAY",
+  "description": "ระบบบริหารจัดการห้องพัก วรรณา การ์เด้น รีสอร์ท",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#064e3b",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
