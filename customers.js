@@ -63,20 +63,19 @@ async function renderCustomersTab(area) {
     </div>
   `;
 
-  // ฟังก์ชันกรองและผูกปุ่มในตาราง
-  function applyCustomerFilter() {
-    const kw = document.getElementById('cus-search-box').value.trim().toLowerCase();
-    const filtered = !kw
-      ? customers
-      : customers.filter(c =>
-          (c.cust_name || '').toLowerCase().includes(kw) ||
-          (c.cust_phone || '').toLowerCase().includes(kw) ||
-          (c.cus_id || '').toLowerCase().includes(kw) ||
-          (c.cust_tax_id || '').toLowerCase().includes(kw)
-        );
-    document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml(filtered);
+  // ฟังก์ชันกรองและผูกปุ่มในตาราง (รองรับลูกค้าหลักหมื่นราย)
+  async function applyCustomerFilter() {
+    const kw = document.getElementById('cus-search-box').value.trim();
+    if (!kw) {
+      document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml(customers);
+      bindTableActionButtons();
+      return;
+    }
+    const matched = await window.wnApi.searchCustomers(kw);
+    document.getElementById('cus-table-tbody').innerHTML = buildRowsHtml(matched);
     bindTableActionButtons();
   }
+
 
   function bindTableActionButtons() {
     document.querySelectorAll('.btn-edit-cus').forEach(btn => {
