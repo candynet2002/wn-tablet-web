@@ -1,13 +1,5 @@
 <!DOCTYPE html>
 <html lang="th" data-theme="emerald">
-  <!-- ตั้งค่าไอคอนแอปและโหมดเต็มจอบน iPad / แท็บเล็ต / มือถือ -->
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="logo.png" />
-  <link rel="apple-touch-icon" href="logo.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="WN-STAY" />
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -36,6 +28,13 @@
       background: #f59e0b; color: #fff; font-size: 11.5px; font-weight: 700;
     }
   </style>
+    <!-- ตั้งค่าไอคอนแอปและโหมดเต็มจอบน iPad / แท็บเล็ต / มือถือ -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WN-STAY" />
 </head>
 <body>
 
@@ -215,5 +214,13 @@
   <script src="shifts-reports.js"></script>
   <script src="addons/accounting.js"></script>
   <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+
 </body>
 </html>
