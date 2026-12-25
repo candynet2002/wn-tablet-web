@@ -135,7 +135,7 @@
     getStyleFiles: async () => {
       const list = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       try {
-        const apiUrl = 'https://' + 'github.com';
+        const apiUrl = ['https:/', 'github.com', 'repos', 'candynet2002', 'wn-tablet-web', 'contents'].join('/');
         const res = await fetch(apiUrl);
         if (res.ok) {
           const files = await res.json();
