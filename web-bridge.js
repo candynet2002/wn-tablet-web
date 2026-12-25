@@ -135,7 +135,7 @@
     getStyleFiles: async () => {
       const list = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       try {
-        const apiUrl = ['https:/', 'github.com', 'repos', 'candynet2002', 'wn-tablet-web', 'contents'].join('/');
+        const apiUrl = `https://api.github.com/repos/candynet2002/wn-tablet-web/contents`;
         const res = await fetch(apiUrl);
         if (res.ok) {
           const files = await res.json();
@@ -153,6 +153,7 @@
       }
       return list;
     },
+
 
     updateSettings: async (updates) => {
       if (updates.active_theme) localStorage.setItem('wn_web_theme', updates.active_theme);
