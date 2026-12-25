@@ -182,10 +182,12 @@
       } catch (e) {}
 
       let userObj = null;
-      if ((u === 'admin' || u === 'ceo' || u === 'yak') && (p === '1234' || p === '9999')) {
-        userObj = { id: 1, username: u, full_name: 'คุณยักษ์ (ผู้บริหาร)', role: 'CEO' };
+      if (u === 'admin' && (p === '1234' || p === '9999')) {
+        userObj = { id: 1, username: 'admin', full_name: 'ผู้ดูแลระบบ (Admin)', role: 'ADMIN' };
+      } else if ((u === 'ceo' || u === 'yak') && (p === '1234' || p === '9999')) {
+        userObj = { id: 2, username: u, full_name: 'คุณยักษ์ (CEO)', role: 'CEO' };
       } else if ((u === 'staff' || u === 'front') && p === '1234') {
-        userObj = { id: 2, username: u, full_name: 'พนักงานเคาน์เตอร์ (Tablet)', role: 'STAFF' };
+        userObj = { id: 3, username: u, full_name: 'พนักงานเคาน์เตอร์ (Tablet)', role: 'STAFF' };
       }
 
       if (userObj) {
@@ -220,10 +222,20 @@
           zone: r.zone || '',
           room_type: r.room_type || '',
           price_per_night: Number(r.base_price || 450),
-          short_time_price: 250,
+          price_weekend: Number(r.base_price || 450),
+          price_short_time: 250,
           is_active: 1,
-          status: r.status || 'AVAILABLE',
-          active_bill: b ? { id: b.local_id || 1, room_id: rid, ...b, check_in_date: b.checkin_date, check_out_date: b.checkout_date, grand_total: b.total_amount, key_deposit_amount: b.deposit_amount } : null
+          status: (r.status || 'AVAILABLE').trim(),
+          active_bill_id: b ? (b.local_id || 1) : null,
+          active_customer_name: b ? (b.customer_name || '') : '',
+          active_customer_phone: b ? (b.customer_phone || '') : '',
+          active_check_in: b ? (b.checkin_date || '') : '',
+          active_check_out: b ? (b.checkout_date || '') : '',
+          active_expected_checkout_at: b ? `${b.checkout_date || ''} 12:00:00` : null,
+          active_stay_mode: 'OVERNIGHT',
+          active_grand_total: b ? Number(b.total_amount || 0) : 0,
+          active_paid_amount: b ? Number(b.paid_amount || 0) : 0,
+          active_key_deposit: b ? Number(b.deposit_amount || 0) : 0
         };
       });
     },
@@ -233,7 +245,8 @@
 
     updateRoomStatus: async (payload) => {
       const rooms = await sbGet('rooms?order=room_code.asc');
-      const found = rooms.find(r => String(r.id) === String(payload.room_id) || r.room_code === payload.room_code);
+      const targetId = payload.roomId || payload.room_id;
+      const found = rooms.find((r, idx) => String(r.id || idx + 1) === String(targetId) || r.room_code === payload.room_code);
       const roomCode = payload.room_code || (found && found.room_code) || '';
       await queueTabletAction('UPDATE_ROOM_STATUS', { ...payload, room_code: roomCode });
       if (roomCode && payload.status) await patchRoomCloud(roomCode, payload.status);
@@ -289,8 +302,17 @@
     },
 
     checkoutDetailedBill: async (payload) => {
-      await queueTabletAction('CHECKOUT_RETURN_KEY', payload);
-      if (payload.room_code) await patchRoomCloud(payload.room_code, 'CLEANING');
+      const rooms = await sbGet('rooms?order=room_code.asc');
+      const targetId = payload.roomId || payload.room_id;
+      const found = rooms.find((r, idx) => String(r.id || idx + 1) === String(targetId) || r.room_code === payload.room_code);
+      const roomCode = payload.room_code || (found && found.room_code) || '';
+      await queueTabletAction('CHECKOUT_RETURN_KEY', {
+        ...payload,
+        room_code: roomCode,
+        refund_amount: payload.keyDepositRefund || 0,
+        refund_method: 'CASH'
+      });
+      if (roomCode) await patchRoomCloud(roomCode, 'CLEANING');
       return { success: true };
     },
 
