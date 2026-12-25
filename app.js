@@ -1397,3 +1397,53 @@ function showDrawerHandoverPopup(info) {
     }
   });
 }
+// ================= 9. ระบบแจ้งเตือนอัตโนมัติเมื่อพบห้องชนกันช่วงเน็ตหลุด =================
+let conflictModalOpen = false;
+
+async function checkAndShowRoomConflicts() {
+  if (!currentUser || conflictModalOpen) return;
+  if (!window.wnApi || !window.wnApi.getSyncConflicts) return;
+
+  try {
+    const conflicts = await window.wnApi.getSyncConflicts();
+    if (!Array.isArray(conflicts) || conflicts.length === 0) return;
+
+    conflictModalOpen = true;
+    playAlertBeep();
+
+    const item = conflicts[0];
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.zIndex = '9999';
+    backdrop.innerHTML = `
+      <div class="modal-box" style="max-width:500px;border-top:6px solid #dc2626;">
+        <h3 style="color:#dc2626;margin-bottom:8px;">⚠️ แจ้งเตือน: พบห้องพักชนกันช่วงอินเทอร์เน็ตขัดข้อง</h3>
+        <div style="background:#fef2f2;border:1px solid #fecaca;padding:12px;border-radius:8px;font-size:13.5px;color:#7f1d1d;line-height:1.6;margin-bottom:14px;">
+          ${item.reason}
+        </div>
+        <p style="font-size:12.5px;color:#475569;margin-bottom:14px;">
+          * ระบบได้คงสถานะลูกค้าหน้าเคาน์เตอร์ไว้ตามเดิม และบันทึกยอดเงินรับจากออนไลน์ลงบัญชีเรียบร้อยแล้ว<br/>
+          * กรุณากดรับทราบ แล้วเปิดรายการเข้าพักในห้องว่างอื่นทดแทนให้ลูกค้าออนไลน์ครับ
+        </p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button type="button" id="btn-ack-conflict" class="btn-danger" style="padding:10px 18px;font-size:13.5px;">
+            รับทราบ &amp; ไปหน้าผังห้องเพื่อเปิดห้องทดแทน
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    backdrop.querySelector('#btn-ack-conflict').addEventListener('click', async () => {
+      await window.wnApi.resolveSyncConflict(item.event_id);
+      backdrop.remove();
+      conflictModalOpen = false;
+      openOrFocusTab('tab-rooms', 'ผังห้องพักวันนี้');
+    });
+  } catch (e) {
+    conflictModalOpen = false;
+  }
+}
+
+setInterval(checkAndShowRoomConflicts, 25000);
