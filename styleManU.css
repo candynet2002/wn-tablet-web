@@ -1,0 +1,196 @@
+/* Theme Name: 9. แมนเชสเตอร์ ยูไนเต็ด (Manchester United Edition) */
+:root,
+[data-theme="emerald"],
+[data-theme="navy"],
+[data-theme="amber"],
+[data-theme="rose"],
+[data-theme="slate"] {
+  --mu-red: #da291c;
+  --mu-red-deep: #991b1b;
+  --mu-black: #111827;
+  --mu-gold: #fbe122;
+  --primary: #da291c;
+  --primary-dark: #991b1b;
+  --primary-light: rgba(218, 41, 28, 0.12);
+  --primary-soft: rgba(218, 41, 28, 0.25);
+  --bg-gradient: linear-gradient(135deg, #fee2e2 0%, #f1f5f9 50%, #fef9c3 100%);
+  --glass-bg: rgba(255, 250, 250, 0.86);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --mu-shadow: 0 10px 25px -4px rgba(153, 27, 27, 0.18), 0 4px 10px rgba(17, 24, 39, 0.12);
+  --text-main: #111827;
+  --text-muted: #7f1d1d;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Sarabun', sans-serif; }
+
+body {
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--text-main);
+  overflow: hidden;
+  position: relative;
+}
+
+body::before {
+  content: "⚽          🔱          ⚽          🏆";
+  position: fixed; top: -40px; left: 6%; width: 92%; font-size: 16px; letter-spacing: 115px;
+  color: #da291c; text-shadow: 220px 240px 0 #eab308, 460px 120px 0 #991b1b;
+  pointer-events: none; z-index: 9999; animation: muFall1 20s linear infinite;
+}
+
+body::after {
+  content: "     🏆          ⚽          🔱";
+  position: fixed; top: -80px; left: 14%; width: 86%; font-size: 14px; letter-spacing: 135px;
+  color: #eab308; text-shadow: 200px 260px 0 #da291c;
+  pointer-events: none; z-index: 9998; animation: muFall2 28s linear infinite; animation-delay: -10s;
+}
+
+@keyframes muFall1 {
+  0% { transform: translateY(-30px) translateX(0px); opacity: 0; }
+  10% { opacity: 0.78; }
+  50% { transform: translateY(48vh) translateX(22px); opacity: 0.72; }
+  90% { opacity: 0.65; }
+  100% { transform: translateY(105vh) translateX(-14px); opacity: 0; }
+}
+
+@keyframes muFall2 {
+  0% { transform: translateY(-40px) translateX(0px); opacity: 0; }
+  12% { opacity: 0.68; }
+  50% { transform: translateY(45vh) translateX(-24px); opacity: 0.62; }
+  90% { opacity: 0.58; }
+  100% { transform: translateY(105vh) translateX(18px); opacity: 0; }
+}
+
+.hidden { display: none !important; }
+
+/* LOGIN */
+.login-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #111827 0%, #991b1b 55%, #da291c 100%); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.login-card { background: var(--glass-strong); padding: 36px 40px; border-radius: 26px; width: 420px; border: 2.5px solid #fbe122; border-top: 6px solid #da291c; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.35); text-align: center; }
+.app-badge { display: inline-block; background: #da291c; color: #fbe122; font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 14px; margin-bottom: 8px; border: 1px solid #fbe122; }
+.login-card h1 { font-size: 24px; font-weight: 800; color: #111827; margin-bottom: 4px; }
+.login-card .subtitle { font-size: 13px; color: #7f1d1d; margin-bottom: 22px; }
+.form-group { text-align: left; margin-bottom: 16px; }
+.form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #111827; }
+.form-group input { width: 100%; padding: 12px 16px; border: 1.5px solid #fca5a5; border-radius: 14px; font-size: 14px; background: #fff; }
+.form-group input:focus { outline: none; border-color: #da291c; }
+.error-text { background: #fee2e2; color: #b91c1c; padding: 10px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
+.btn-full { width: 100%; padding: 12px; font-size: 14.5px; }
+.login-hint { margin-top: 16px; font-size: 12px; color: #7f1d1d; }
+
+/* TOP BAR + โลโก้ ManU-logo.png */
+.app-shell { display: flex; flex-direction: column; height: 100vh; }
+.top-bar {
+  height: 62px; margin: 10px 14px 0 14px; border-radius: 22px;
+  background: linear-gradient(135deg, #111827 0%, #991b1b 55%, #da291c 100%);
+  border: 2px solid #fbe122; box-shadow: 0 10px 25px rgba(153, 27, 27, 0.35);
+  color: #ffffff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 10;
+}
+
+.brand-area { display: flex; align-items: center; gap: 12px; position: relative; }
+.brand-area::before {
+  content: ""; display: inline-block; width: 38px; height: 38px;
+  background-image: url("ManU-logo.png");
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
+}
+.brand-area::after { content: "⚽🏆"; font-size: 22px; margin-left: 4px; }
+
+.brand-logo { background: linear-gradient(135deg, #fbe122 0%, #eab308 100%); color: #111827; padding: 6px 13px; border-radius: 14px; font-weight: 900; font-size: 14px; border: 2px solid #ffffff; }
+.brand-title { font-size: 15px; font-weight: 800; color: #fbe122; }
+.brand-sub { font-size: 11px; color: #fee2e2; }
+
+.top-controls { display: flex; align-items: center; gap: 12px; font-size: 12.5px; }
+.theme-picker { display: flex; align-items: center; gap: 6px; background: rgba(0, 0, 0, 0.3); padding: 5px 12px; border-radius: 20px; border: 1px solid #fbe122; }
+.theme-label { font-size: 11.5px; color: #fbe122; }
+.swatch { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+.swatch-emerald { background: #16a34a; }
+.swatch-navy { background: #2563eb; }
+.swatch-amber { background: #f59e0b; }
+.swatch-rose { background: #e11d48; }
+.swatch-slate { background: #475569; }
+.user-pill { display: flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.16); padding: 5px 12px; border-radius: 18px; font-weight: 700; color: #fff; }
+.role-tag { background: #fbe122; color: #111827; padding: 2px 9px; border-radius: 10px; font-size: 10.5px; font-weight: 800; }
+.btn-outline-light { background: linear-gradient(135deg, #fbe122 0%, #eab308 100%); color: #111827; border: 1.5px solid #ffffff; padding: 6px 14px; border-radius: 14px; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+
+/* SIDEBAR */
+.middle-container { display: flex; flex: 1; overflow: hidden; padding: 14px; gap: 14px; }
+.sidebar {
+  width: 252px; background: linear-gradient(180deg, #111827 0%, #7f1d1d 100%);
+  border-radius: 24px; border: 2px solid #fbe122; box-shadow: var(--mu-shadow);
+  overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.sidebar::after { content: "⚽ 🔱 🏆 ❤️"; display: block; text-align: center; font-size: 22px; margin-top: auto; padding-top: 12px; letter-spacing: 5px; pointer-events: none; }
+.acc-group { border-radius: 16px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(251, 225, 34, 0.45); padding: 4px; }
+.acc-header { width: 100%; background: transparent; border: none; padding: 10px 12px; font-size: 13px; font-weight: 800; color: #fbe122; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+.acc-body { display: none; flex-direction: column; gap: 5px; padding: 2px 6px 6px 6px; }
+.acc-body.open { display: flex; }
+.menu-item { width: 100%; text-align: left; background: rgba(255, 255, 255, 0.95); border: 1px solid #fca5a5; padding: 9px 13px; border-radius: 14px; font-size: 13px; font-weight: 700; color: #111827; cursor: pointer; transition: all 0.18s; }
+.menu-item:hover { transform: translateY(-2px); border-color: #da291c; background: #fff; }
+.menu-item.active-menu { background: linear-gradient(135deg, #da291c 0%, #991b1b 100%); color: #fbe122; border: 1.5px solid #fbe122; font-weight: 800; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.3); }
+
+/* WORKSPACE + ป้ายมุมขวาล่างพร้อม ManU-logo.png */
+.workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--glass-bg); backdrop-filter: blur(16px); border-radius: 26px; border: 2px solid #da291c; box-shadow: var(--mu-shadow); position: relative; }
+.tab-bar { display: flex; align-items: center; gap: 8px; padding: 12px 18px 8px 18px; background: #fee2e2; border-bottom: 1.5px solid #fca5a5; overflow-x: auto; min-height: 48px; }
+.tab-item { display: flex; align-items: center; gap: 8px; padding: 7px 15px; background: #fff; border: 1px solid #fca5a5; border-radius: 14px; font-size: 13px; font-weight: 600; color: #111827; cursor: pointer; }
+.tab-item.active { background: #111827; color: #fbe122; border-color: #da291c; font-weight: 800; }
+.tab-close { font-size: 16px; opacity: 0.7; }
+.tab-close:hover { opacity: 1; color: #da291c; }
+
+.tab-content-area { flex: 1; overflow-y: auto; padding: 18px 22px 48px 22px; }
+.tab-content-area::after {
+  content: "Glory Glory Man United";
+  position: fixed; bottom: 38px; right: 26px;
+  display: flex; align-items: center;
+  padding: 8px 18px 8px 54px;
+  font-size: 14.5px; font-weight: 800; color: #fbe122;
+  background-color: #111827;
+  background-image: url("ManU-logo.png"), linear-gradient(135deg, #111827 0%, #991b1b 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-size: 36px 36px, 100% 100%;
+  background-position: 10px center, center;
+  border-radius: 24px; border: 2px solid #fbe122;
+  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.35);
+  pointer-events: none; z-index: 40;
+}
+
+.card-box { background: var(--glass-strong); border-radius: 22px; padding: 20px; border: 1.5px solid #fca5a5; border-top: 5px solid #da291c; box-shadow: var(--mu-shadow); }
+.section-heading { font-size: 14.5px; font-weight: 800; color: #991b1b; margin: 10px 0; padding-bottom: 6px; border-bottom: 1.5px dashed #fca5a5; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.split-workspace { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 20px; align-items: start; }
+.field-box { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.field-box label { font-size: 12.5px; font-weight: 700; color: #111827; }
+.field-box input, .field-box select { padding: 9px 13px; border: 1.5px solid #fca5a5; border-radius: 12px; font-size: 13.5px; background: #fff; }
+.btn-primary { background: linear-gradient(135deg, #da291c 0%, #991b1b 100%); color: #ffffff; border: 1.5px solid #fbe122; padding: 9px 18px; border-radius: 14px; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+.btn-secondary { background: #ffffff; color: #111827; border: 1.5px solid #9ca3af; padding: 8px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.btn-danger { background: #111827; color: #fbe122; border: 1px solid #da291c; padding: 8px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.radio-group { display: flex; gap: 10px; }
+.radio-pill { flex: 1; text-align: center; padding: 10px 12px; border: 1.5px solid #fca5a5; border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer; background: #fff; }
+.radio-pill.selected { background: #da291c; color: #fbe122; border-color: #111827; }
+
+/* ROOM CARDS */
+.zone-title { font-size: 15px; font-weight: 800; color: #991b1b; margin: 18px 0 10px 0; }
+.zone-title::before { content: "⚽ "; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 16px; }
+.room-card { background: #ffffff; border-radius: 20px; padding: 16px; border: 1.5px solid #e5e7eb; border-top: 5px solid #da291c; box-shadow: var(--mu-shadow); cursor: pointer; transition: transform 0.22s; }
+.room-card:hover { transform: translateY(-4px); border-color: #111827; }
+.room-card.AVAILABLE { background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 42%); }
+.room-card.OCCUPIED { background: linear-gradient(180deg, #fee2e2 0%, #ffffff 42%); }
+.room-card.RESERVED { background: linear-gradient(180deg, #fef9c3 0%, #ffffff 42%); }
+.room-card.CLEANING { background: linear-gradient(180deg, #f1f5f9 0%, #ffffff 42%); }
+.room-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.room-code { font-size: 18px; font-weight: 800; color: #111827; }
+.room-price { font-size: 13px; font-weight: 800; color: #991b1b; background: #fef9c3; padding: 3px 10px; border-radius: 14px; border: 1px solid #eab308; }
+.room-type { font-size: 12px; color: #4b5563; margin-bottom: 10px; }
+.status-badge { display: inline-block; padding: 4px 12px; border-radius: 14px; font-size: 11.5px; font-weight: 700; }
+.AVAILABLE .status-badge { background: #16a34a; color: #fff; }
+.OCCUPIED .status-badge { background: #da291c; color: #fff; }
+.RESERVED .status-badge { background: #ca8a04; color: #fff; }
+.CLEANING .status-badge { background: #111827; color: #fbe122; }
+.room-guest-info { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #fca5a5; font-size: 12px; line-height: 1.55; }
+
+/* MODAL & STATUS BAR */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+.modal-box { background: #ffffff; border-radius: 24px; padding: 24px; width: 92%; max-width: 500px; border: 2.5px solid #da291c; box-shadow: 0 25px 50px rgba(0,0,0,0.3); }
+.status-bar { height: 28px; margin: 0 14px 8px 14px; border-radius: 14px; background: #111827; border: 1.5px solid #fbe122; color: #fbe122; font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.status-left, .status-right { display: flex; align-items: center; gap: 8px; }

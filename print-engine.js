@@ -377,7 +377,8 @@ function printBillA5Landscape(billOrGroup, settings) {
 
   const autoRemarkText = buildAutoRemark(bill.check_in_date, bill.check_out_date, nights);
   const extraRemarkLine = bill.vehicle_plate ? `<div style="margin-top:2px; font-weight:500;">เพิ่มเติม: ทะเบียนรถ ${bill.vehicle_plate}</div>` : '';
-  const logoHtml = settings.resort_logo_data
+  const billLogoSrc = settings.resort_bill_logo_data || settings.resort_logo_data;
+  const logoHtml = billLogoSrc ? `<img src="${billLogoSrc}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;flex-shrink:0;" />` : '';
     ? `<img src="${settings.resort_logo_data}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;flex-shrink:0;" />`
     : '';
 

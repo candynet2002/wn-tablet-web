@@ -49,8 +49,14 @@ async function renderShiftHistoryReportTab(area) {
     const shiftCode = document.getElementById('sh-rep-code').value;
 
     const res = await window.wnApi.getShiftReportHistory({ businessDate, shiftCode });
-    latestReportData = res;
-    const { shifts, summary, byStaff = [], handovers = [], transactions } = res;
+    latestReportData = res || {};
+    const {
+      shifts = [],
+      summary = { net_cash: 0, net_transfer: 0, transfer_in: 0, transfer_out: 0, cash_in: 0, cash_out: 0, grand_net: 0 },
+      byStaff = [],
+      handovers = [],
+      transactions = []
+    } = latestReportData;
 
     const defaultFloat = Number((systemInfo && systemInfo.settings && systemInfo.settings.default_opening_cash) || 1000);
     // โค้ดใหม่: ยึดเงินทอนก้อนเดียวของลิ้นชัก (ไม่นำกะที่ปิดแล้วมาบวกซ้ำ)
@@ -237,9 +243,14 @@ async function renderShiftHistoryReportTab(area) {
 }
 
 // 2. หน้าสรุปยอดส่งกะปัจจุบัน & ปุ่มปิดกะ (STAFF ONLY — เห็นเฉพาะกะปัจจุบันของตัวเอง+เพื่อนร่วมกะ ห้ามดูย้อนหลัง)
+// 2. หน้าสรุปยอดส่งกะปัจจุบัน & ปุ่มปิดกะ (STAFF ONLY — เห็นเฉพาะกะปัจจุบันของตัวเอง+เพื่อนร่วมกะ ห้ามดูย้อนหลัง)
 async function renderStaffShiftTab(area) {
   const data = await window.wnApi.getCurrentShiftSummary(currentShift.id);
-  const { shift, totals, ledgerTotals, bills } = data;
+  const { shift, totals = {}, ledgerTotals, bills = [] } = data || {};
+  if (!shift) {
+    area.innerHTML = `<div class="card-box" style="color:#b45309;font-weight:700;">⚠️ ยังไม่พบข้อมูลกะทำงานที่เปิดอยู่ในขณะนี้ (กรุณาเปิดกะที่เครื่องแม่ก่อนครับ)</div>`;
+    return;
+  }
   const defaultFloat = Number((systemInfo && systemInfo.settings && systemInfo.settings.default_opening_cash) || 1000);
   const openingCash = shift ? Number(shift.opening_cash || defaultFloat) : defaultFloat;
 
@@ -423,6 +434,7 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
             <td>${t.doc_number || '-'}</td>
             <td class="text-center"><b>${t.room_code || '-'}</b></td>
             <td>${t.counterparty_name || '-'} ${t.note ? `<span style="color:#4b5563;font-size:11px;">(${t.note})</span>` : ''}</td>
+            <td>${t.staff_name || '-'}</td>
             <td class="text-right" style="font-weight:600;${isCash ? colorStyle : 'color:#9ca3af;'}">
               ${isCash ? formattedAmt : '-'}
             </td>
@@ -432,7 +444,7 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
           </tr>
         `;
       }).join('')
-    : `<tr><td colspan="7" class="text-center" style="color:#6b7280;">ไม่มีรายการรับ-จ่ายในรอบกะนี้</td></tr>`;
+    : `<tr><td colspan="8" class="text-center" style="color:#6b7280;">ไม่มีรายการรับ-จ่ายในรอบกะนี้</td></tr>`;
 
   const bodyHtml = `
     <div style="border-bottom:2px solid #0f766e;padding-bottom:5px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
@@ -464,7 +476,7 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
             <th style="padding:10px;text-align:right;width:110px;color:#1e40af;">เงินโอน</th>
           </tr>
         </thead>
-        <tbody>${txRows}</tbody>
+        <tbody>${txRowsHtml}</tbody>
         <tfoot>
           <tr style="background:#f1f5f9;font-weight:800;border-top:2px solid #cbd5e1;">
             <td colspan="6" style="padding:10px;text-align:right;color:#0f766e;">รวมยอดสุทธิประจำรายการ (เงินสด / เงินโอน):</td>
