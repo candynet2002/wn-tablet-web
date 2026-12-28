@@ -63,8 +63,8 @@ function buildAutoRemark(chkInISO, chkOutISO, nights) {
 }
 
 // ================= หน้าต่างตัวอย่างก่อนพิมพ์ + ระบบหมุนกระดาษอัตโนมัติ (แบบ V2.0.0.2) =================
-function openCleanPrintWindow(bodyHtml, itemCount = 1) {
-  const defaultMode = itemCount > 6 ? 'a5-portrait' : 'a5-landscape';
+function openCleanPrintWindow(bodyHtml, itemCount = 1, forcedMode = null) {
+  const defaultMode = forcedMode || (itemCount > 6 ? 'a5-portrait' : 'a5-landscape');
 
   // สไตล์ตารางและกล่องข้อมูลให้คมชัดทั้งในหน้าตัวอย่างและตอนพิมพ์จริง
   const docStyles = `
@@ -92,6 +92,7 @@ function openCleanPrintWindow(bodyHtml, itemCount = 1) {
           <label style="font-size:12.5px;color:#d1fae5;">ขนาด/แนวกระดาษ:</label>
           <select id="preview-paper-mode" style="height:30px;padding:0 10px;border-radius:6px;border:none;font-weight:700;font-size:12.5px;color:#1f2937;cursor:pointer;">
             <option value="a5-landscape" ${defaultMode === 'a5-landscape' ? 'selected' : ''}>🖨️ A5 แนวนอน (≤ 6 รายการ)</option>
+            <option value="a6-top-left" ${defaultMode === 'a6-top-left' ? 'selected' : ''}>📐 A6 ชิดบนซ้าย (ร.ร. 3 / กลับด้านพิมพ์ A4 &amp; A5)</option>
             <option value="a5-portrait" ${defaultMode === 'a5-portrait' ? 'selected' : ''}>📄 A5 แนวตั้ง (หมุนลงกระดาษแนวนอนอัตโนมัติ)</option>
             <option value="a4-portrait">📄 A4 แนวตั้ง</option>
           </select>
@@ -107,7 +108,9 @@ function openCleanPrintWindow(bodyHtml, itemCount = 1) {
 
       <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:#f8fafc;border-top:1px solid #cbd5e1;">
         <div id="preview-auto-note" style="font-size:12px;color:#b45309;font-weight:600;">
-          ${itemCount > 6 ? '⚠️ รายการเกิน 6 แถว ระบบปรับเป็น A5 แนวตั้งให้อัตโนมัติ (พิมพ์ลงถาดกระดาษแนวนอนได้ทันที)' : '✅ รูปแบบมาตรฐาน A5 แนวนอน'}
+          ${defaultMode === 'a6-top-left'
+            ? '📐 ขนาดไม่เกิน A6 ชิดมุมบนซ้าย (ใส่กระดาษ A4 หรือ A5 แนวนอน และกลับด้านพิมพ์ได้ทุกมุม)'
+            : (itemCount > 6 ? '⚠️ รายการเกิน 6 แถว ระบบปรับเป็น A5 แนวตั้งให้อัตโนมัติ (พิมพ์ลงถาดกระดาษแนวนอนได้ทันที)' : '✅ รูปแบบมาตรฐาน A5 แนวนอน')}
         </div>
         <div style="display:flex;gap:10px;">
           <button type="button" id="btn-cancel-preview" class="btn-secondary" style="padding:7px 16px;">ปิดหน้าต่าง</button>
@@ -123,17 +126,26 @@ function openCleanPrintWindow(bodyHtml, itemCount = 1) {
 
   const applySheetPreviewSize = (mode) => {
     paperSheet.className = `preview-doc-wrap mode-${mode}`;
-    if (mode === 'a5-landscape') {
+    if (mode === 'a6-top-left') {
+      paperSheet.style.width = '105mm';
+      paperSheet.style.minHeight = '148mm';
+      paperSheet.style.maxHeight = '148mm';
+      paperSheet.style.padding = '5mm 6mm';
+
+    } else if (mode === 'a5-landscape') {
       paperSheet.style.width = '210mm';
       paperSheet.style.minHeight = '144mm';
+      paperSheet.style.maxHeight = 'none';
       paperSheet.style.padding = '8mm 12mm';
     } else if (mode === 'a5-portrait') {
       paperSheet.style.width = '148mm';
       paperSheet.style.minHeight = '205mm';
+      paperSheet.style.maxHeight = 'none';
       paperSheet.style.padding = '8mm 7mm';
     } else {
       paperSheet.style.width = '210mm';
       paperSheet.style.minHeight = '290mm';
+      paperSheet.style.maxHeight = 'none';
       paperSheet.style.padding = '11mm 12mm';
     }
   };
@@ -188,10 +200,26 @@ function openCleanPrintWindow(bodyHtml, itemCount = 1) {
             background: #fff !important;
             zoom: 100% !important;
           }
+          .mode-a6-top-left {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 105mm !important;
+            height: 148mm !important;
+            max-height: 148mm !important;
+            padding: 5mm 6mm !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+          }
+
           .mode-a5-landscape {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
             width: 210mm !important;
             min-height: 148mm !important;
             padding: 8mm 12mm !important;
+            margin: 0 !important;
           }
           .mode-a5-portrait {
             width: 148mm !important;
@@ -219,288 +247,360 @@ function openCleanPrintWindow(bodyHtml, itemCount = 1) {
   });
 }
 
-// 1. พิมพ์ใบเสร็จรับเงิน (WN-) หรือ ใบจอง (WB-) รองรับทั้ง 1 ห้อง และจองเหมาหลายห้องในบิลเดียว
-function printBillA5Landscape(billOrGroup, settings) {
-  const bills = Array.isArray(billOrGroup) ? billOrGroup : [billOrGroup];
-  const bill = bills[0];
-  const isVoucher = bill.doc_type === 'BOOKING';
-  const themeColor = isVoucher ? '#0369a1' : '#0f766e';
-  const titleText = isVoucher ? 'ใบจอง / BOOKING VOUCHER' : 'ใบเสร็จรับเงิน / RECEIPT';
-  const noLabel = isVoucher ? 'เลขที่ใบจอง' : 'เลขที่บิล';
-  const signLabel = isVoucher ? 'ผู้รับจอง / ผู้ออกเอกสาร' : 'ผู้รับเงิน / ผู้ออกเอกสาร';
+// 1. พิมพ์ใบเสร็จรับเงิน (สเปกมาตรฐาน 6 บรรทัดเต็ม + บาทตัวอักษรภาษาไทย) และ ใบจอง (QR Code + ยอดค้างชำระ)
+function printBillA5Landscape(billOrList, settings) {
+  const bills = Array.isArray(billOrList) ? billOrList : [billOrList];
+  const first = bills[0];
+  const isReceipt = first.doc_type === 'RECEIPT';
 
-  const resortName = settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท';
-  const resortAddr = settings.resort_address || '';
-  let contactLine = settings.resort_phone ? `โทร: ${settings.resort_phone}` : '';
-  if (settings.resort_tax_id) contactLine += ` | เลขประจำตัวผู้เสียภาษี: ${settings.resort_tax_id}`;
+  // ฟังก์ชันแปลงตัวเลขเป็นบาทตัวอักษรภาษาไทยในตัว (รับรองออกภาษาไทย 100%)
+  const toThaiBaht = (amount) => {
+    const num = Number(amount || 0);
+    if (isNaN(num) || num === 0) return 'ศูนย์บาทถ้วน';
+    const txtNum = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+    const txtDigit = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน', 'ล้าน'];
+    const convertInt = (nStr) => {
+      let res = '';
+      const len = nStr.length;
+      for (let i = 0; i < len; i++) {
+        const d = parseInt(nStr[i], 10);
+        const pos = len - i - 1;
+        const modPos = pos % 6;
+        if (d !== 0) {
+          if (modPos === 1 && d === 1) res += 'สิบ';
+          else if (modPos === 1 && d === 2) res += 'ยี่สิบ';
+          else if (modPos === 0 && d === 1 && len > 1 && nStr[i - 1] !== '0') res += 'เอ็ด';
+          else res += txtNum[d] + txtDigit[modPos];
+        }
+        if (pos > 0 && modPos === 0) res += 'ล้าน';
+      }
+      return res;
+    };
+    const [intPart, decPart] = num.toFixed(2).split('.');
+    let bahtStr = parseInt(intPart, 10) > 0 ? convertInt(intPart) + 'บาท' : '';
+    if (decPart === '00') {
+      bahtStr += 'ถ้วน';
+    } else {
+      bahtStr += convertInt(decPart) + 'สตางค์';
+    }
+    return bahtStr;
+  };
 
-  const todayISO = new Date().toISOString().split('T')[0];
-  const issueDateThai = formatThaiDateBE(todayISO);
-
-  // สร้างแถวรายการครบทุกห้องที่จองในบิลนี้
   const rows = [];
-  let idx = 1;
-  const nights = Number(bill.nights) || 1;
-  let rawGrandTotal = 0;
-
   bills.forEach(b => {
-    const unitPrice = Number(b.room_rate) || 0;
-    const roomTotal = unitPrice * nights;
-    rawGrandTotal += roomTotal;
+  const stayLabel = b.stay_mode === 'SHORT_TIME' ? ' (พักชั่วคราว)' : '';
+  const roomLineTotal = Number(b.room_rate) * Number(b.nights);
+  rows.push({
+    desc: `ค่าห้องพัก ${b.room_code} (${b.room_type})${stayLabel}`,
+      qty: b.nights,
+      unitPrice: Number(b.room_rate),
+      total: roomLineTotal
+    });
 
-    rows.push(`
-      <tr>
-        <td class="text-center">${idx++}</td>
-        <td>ค่าห้องพัก ห้อง ${b.room_code} (${b.room_type || ''})</td>
-        <td class="text-center">${nights} คืน</td>
-        <td class="text-right">${unitPrice.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-        <td class="text-right">${roomTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-      </tr>
-    `);
-
-    if (b.addon_details && Number(b.addon_total) > 0) {
+    if (b.addon_details) {
       try {
         const items = JSON.parse(b.addon_details);
-        if (Array.isArray(items)) {
-          items.forEach(it => {
-            const lineTotal = Number(it.price) * Number(it.qty);
-            rawGrandTotal += lineTotal;
-            rows.push(`
-              <tr>
-                <td class="text-center">${idx++}</td>
-                <td>${it.name}</td>
-                <td class="text-center">${it.qty}</td>
-                <td class="text-right">${Number(it.price).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                <td class="text-right">${lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-              </tr>
-            `);
+        items.forEach(it => {
+          rows.push({
+            desc: `รายการเสริม: ${it.name}`,
+            qty: it.qty,
+            unitPrice: Number(it.price),
+            total: Number(it.price) * Number(it.qty)
           });
-        }
+        });
       } catch (e) {
-        const addAmt = Number(b.addon_total) || 0;
-        rawGrandTotal += addAmt;
-        rows.push(`
-          <tr>
-            <td class="text-center">${idx++}</td>
-            <td>${b.addon_details}</td>
-            <td class="text-center">1</td>
-            <td class="text-right">${addAmt.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-            <td class="text-right">${addAmt.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-          </tr>
-        `);
+        if (Number(b.addon_total) > 0) {
+          rows.push({ desc: 'ค่าบริการเสริม / ของเบ็ดเตล็ด', qty: 1, unitPrice: Number(b.addon_total), total: Number(b.addon_total) });
+        }
       }
+    } else if (Number(b.addon_total) > 0) {
+      rows.push({ desc: 'ค่าบริการเสริม / ของเบ็ดเตล็ด', qty: 1, unitPrice: Number(b.addon_total), total: Number(b.addon_total) });
     }
   });
 
-  // เติมแถวว่างให้ครบตามสัดส่วน A5 แนวนอนของต้นฉบับ (ใบจอง 5 แถว, ใบเสร็จ 6 แถว)
-  const minRows = isVoucher ? 5 : 6;
-  while (rows.length < minRows) {
-    rows.push(`
-      <tr>
-        <td class="text-center">&nbsp;</td>
-        <td>&nbsp;</td>
-        <td class="text-center">&nbsp;</td>
-        <td class="text-right">&nbsp;</td>
-        <td class="text-right">&nbsp;</td>
-      </tr>
-    `);
-  }
-
-  const discountAmt = Number(bill.discount_amount) || 0;
-  const netGrandTotal = Math.max(0, rawGrandTotal - discountAmt);
-  const paidAmt = Number(bill.paid_amount) || 0;
-  const balanceAmt = Math.max(0, netGrandTotal - paidAmt);
-  const thaiTextStr = `(${numberToThaiText(netGrandTotal)})`;
-
-  // สร้างส่วนท้ายตาราง (tfoot) ให้ตรงกับต้นฉบับเป๊ะ
-  let tfootHtml = '';
-  if (isVoucher) {
-    const spanCount = discountAmt > 0 ? 4 : 3;
-    const bankInfo = `${settings.bank_name || 'กรุงไทย'}<br>${settings.bank_account_no ? 'เลขบัญชี: ' + settings.bank_account_no + '<br>' : ''}${settings.bank_account_name || ''}`;
-    tfootHtml = `
-      <tr>
-        <td colspan="3" rowspan="${spanCount}" style="text-align:center; vertical-align:middle; background:#f9fafb; padding:4px 8px;">
-          <div style="line-height:1.35;">
-            <div style="font-size:11px; font-weight:700; color:#0077b6;">ยอดค้างชำระสุทธิ (โอนเข้าบัญชี)</div>
-            <div style="font-size:14.5px; font-weight:800; color:#b91c1c;">${balanceAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท</div>
-            <div style="font-size:10.5px; color:#334155; margin-top:2px;">${bankInfo}</div>
-          </div>
-        </td>
-        <td class="text-right" style="font-weight:700; font-size:13px; white-space:nowrap;">รวมเงิน</td>
-        <td class="text-right" style="font-weight:700; font-size:14.5px; color:#1f2937;">${rawGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-      </tr>
-      ${discountAmt > 0 ? `
-      <tr>
-        <td class="text-right" style="font-weight:600; font-size:13px; color:#d97706; white-space:nowrap;">ส่วนลด</td>
-        <td class="text-right" style="font-weight:700; font-size:14px; color:#d97706;">-${discountAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-      </tr>` : ''}
-      <tr>
-        <td class="text-right" style="font-weight:600; font-size:13px; color:#15803d; white-space:nowrap;">เงินมัดจำ</td>
-        <td class="text-right" style="font-weight:700; font-size:14px; color:#15803d;">${paidAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-      </tr>
-      <tr>
-        <td class="text-right" style="font-weight:700; font-size:13px; color:#b91c1c; white-space:nowrap;">ค้างชำระ</td>
-        <td class="text-right" style="font-weight:700; font-size:14.5px; color:#b91c1c;">${balanceAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-      </tr>
-    `;
-  } else {
-    if (discountAmt > 0) {
-      tfootHtml = `
-        <tr>
-          <td colspan="3" rowspan="3" style="text-align:center; vertical-align:middle; font-weight:600; font-size:13.5px; background:#f9fafb; color:#1f2937; padding:4px 8px;">
-            ${thaiTextStr}
-          </td>
-          <td class="text-right" style="font-weight:700; font-size:13px; white-space:nowrap;">รวมเงิน</td>
-          <td class="text-right" style="font-weight:700; font-size:14.5px; color:#1f2937;">${rawGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-        </tr>
-        <tr>
-          <td class="text-right" style="font-weight:600; font-size:13px; color:#d97706; white-space:nowrap;">ส่วนลด</td>
-          <td class="text-right" style="font-weight:700; font-size:14px; color:#d97706;">-${discountAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-        </tr>
-        <tr>
-          <td class="text-right" style="font-weight:700; font-size:13px; white-space:nowrap;">ยอดสุทธิ</td>
-          <td class="text-right" style="font-weight:700; font-size:15px; color:${themeColor};">${netGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-        </tr>
-      `;
-    } else {
-      tfootHtml = `
-        <tr>
-          <td colspan="3" style="text-align:center; vertical-align:middle; font-weight:600; font-size:13.5px; background:#f9fafb; color:#1f2937;">
-            ${thaiTextStr}
-          </td>
-          <td class="text-right" style="font-weight:700; font-size:13px; white-space:nowrap;">ยอดสุทธิ</td>
-          <td class="text-right" style="font-weight:700; font-size:15px; color:${themeColor};">${netGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-        </tr>
-      `;
+  // เติมบรรทัดว่างให้ครบ 6 บรรทัดเสมอ (หากรายการไม่เกิน 6 แถว)
+  const displayRows = [...rows];
+  if (displayRows.length < 6) {
+    while (displayRows.length < 6) {
+      displayRows.push({ isEmpty: true });
     }
   }
 
-  const autoRemarkText = buildAutoRemark(bill.check_in_date, bill.check_out_date, nights);
-  const extraRemarkLine = bill.vehicle_plate ? `<div style="margin-top:2px; font-weight:500;">เพิ่มเติม: ทะเบียนรถ ${bill.vehicle_plate}</div>` : '';
-  const billLogoSrc = settings.resort_bill_logo_data || settings.resort_logo_data;
-  const logoHtml = billLogoSrc ? `<img src="${billLogoSrc}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;flex-shrink:0;" />` : '';
-    ? `<img src="${settings.resort_logo_data}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;flex-shrink:0;" />`
+  const rowsHtml = displayRows.map((r, idx) => {
+    if (r.isEmpty) {
+      return `
+        <tr>
+          <td class="text-center" style="height:22px;">&nbsp;</td>
+          <td>&nbsp;</td>
+          <td class="text-center">&nbsp;</td>
+          <td class="text-right">&nbsp;</td>
+          <td class="text-right">&nbsp;</td>
+        </tr>
+      `;
+    }
+    return `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td>${r.desc}</td>
+        <td class="text-center">${r.qty}</td>
+        <td class="text-right">${r.unitPrice.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        <td class="text-right">${r.total.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const totalBillAmt = rows.reduce((s, r) => s + Number(r.total || 0), 0);
+  const totalDiscount = bills.reduce((s, b) => s + Number(b.discount_amount || 0), 0);
+  const netGrandTotal = Math.max(0, totalBillAmt - totalDiscount);
+  const paidAmt = bills.reduce((s, b) => s + Number(b.paid_amount || 0), 0);
+  const balanceDue = Math.max(0, netGrandTotal - paidAmt);
+  const totalKeyDeposit = bills.reduce((s, b) => s + Number(b.key_deposit_amount || 0), 0);
+
+  const billLogoSrc = settings.resort_bill_logo_data || settings.resort_logo_data || '';
+  const logoHtml = billLogoSrc ? `<img src="${billLogoSrc}" style="width:68px;height:68px;object-fit:contain;border-radius:8px;flex-shrink:0;" />` : '';
+  const docDateOnly = first.created_at ? formatThaiDateBE(String(first.created_at).split(' ')[0]) : formatThaiDateBE(new Date());
+  const roomListStr = bills.map(x => x.room_code).join(', ');
+  const keyDepositNote = totalKeyDeposit > 0
+    ? ` | รับเงินประกันกุญแจ ${totalKeyDeposit.toLocaleString('th-TH')} บาท (คืนเมื่อเช็กเอาต์)`
     : '';
 
-  const bodyHtml = `
-    <div style="border-bottom: 2px solid ${themeColor}; padding-bottom: 4px; margin-bottom: 4px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-        <div style="flex:1; display:flex; align-items:center; gap:10px;">
+  if (isReceipt) {
+    // ==================== 1. ใบเสร็จรับเงิน / RECEIPT ====================
+    const bahtText = toThaiBaht(netGrandTotal);
+
+    const bodyHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f766e;padding-bottom:6px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:10px;">
           ${logoHtml}
           <div>
-            <div style="font-size:17px; font-weight:700; color:${themeColor}; line-height:1.15;">${resortName}</div>
-            <div style="font-size:12px; color:#374151; margin-top:2px; line-height:1.25;">${resortAddr}</div>
+            <div style="font-size:18px;font-weight:700;color:#0f766e;line-height:1.2;">${settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท'}</div>
+            <div style="font-size:11.5px;font-weight:700;color:#475569;">${settings.resort_name_en || ''}</div>
+            <div style="font-size:11.5px;color:#334155;margin-top:2px;">${settings.resort_address || ''}</div>
+            <div style="font-size:11.5px;color:#334155;">โทร: ${settings.resort_phone || '-'} | เลขประจำตัวผู้เสียภาษี: ${settings.resort_tax_id || '-'}</div>
           </div>
         </div>
-        <div style="white-space:nowrap; text-align:right; font-size:13.5px; line-height:1.45;">
-          <div style="font-size:16.5px; font-weight:700; color:${themeColor}; line-height:1.15;">${titleText}</div>
-          <div style="font-size:12px;">${noLabel}: <strong style="font-size:13.5px;">${bill.doc_number}</strong></div>
-          <div style="font-size:12px;">วันที่ออกเอกสาร: <span>${issueDateThai}</span></div>
+        <div style="text-align:right;font-size:12px;">
+          <div style="font-size:18px;font-weight:800;color:#0f766e;margin-bottom:3px;letter-spacing:0.3px;">ใบเสร็จรับเงิน / RECEIPT</div>
+          <div><b>เลขที่เอกสาร:</b> ${first.doc_number}</div>
+          <div><b>วันที่:</b> ${docDateOnly}</div>
         </div>
       </div>
-      <div style="font-size:12px; color:#1f2937; margin-top:2px; padding-top:2px; border-top:1px dashed #e5e7eb; width:100%; line-height:1.2;">
-        ${contactLine}
+
+      <div class="cust-box" style="padding:5px 9px;margin-bottom:6px;font-size:12.5px;">
+        <div style="width:100%;line-height:1.35;">
+          <div><b>ชื่อลูกค้า :</b> ${first.customer_name}</div>
+          <div><b>ที่อยู่ :</b> ${first.customer_address || '-'}</div>
+          <div><b>เลขประจำตัวผู้เสียภาษี :</b> ${first.customer_tax_id || '-'}</div>
+        </div>
+      </div>
+
+      <table class="bill-table" style="font-size:12.5px;margin-bottom:5px;">
+        <thead>
+          <tr>
+            <th class="text-center" style="width:42px;">ลำดับ</th>
+            <th>รายการห้องพักและบริการเสริม</th>
+            <th class="text-center" style="width:55px;">จำนวน</th>
+            <th class="text-right" style="width:90px;">ราคา/หน่วย</th>
+            <th class="text-right" style="width:105px;">จำนวนเงิน</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+        <tfoot>
+          ${totalDiscount > 0 ? `
+          <tr>
+            <td colspan="4" class="text-right" style="font-weight:700;color:#dc2626;">ส่วนลด (Discount)</td>
+            <td class="text-right" style="font-weight:700;color:#dc2626;">-${totalDiscount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          </tr>` : ''}
+          <tr>
+			<td colspan="3" class="text-center" style="background:#f8fafc;font-weight:700;color:#334155;">(${bahtText})</td>
+            <td class="text-right" style="background:#f8fafc;font-weight:700;color:#0f766e;">รวมเงินสุทธิ</td>
+            <td class="text-right" style="background:#f8fafc;font-weight:800;color:#0f766e;font-size:13.5px;">${netGrandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="remark-box" style="font-size:12px;line-height:1.35;margin-bottom:6px;">
+        <b>หมายเหตุ:</b> เข้าพักวันที่ ${formatThaiDateBE(first.check_in_date)} ออกวันที่ ${formatThaiDateBE(first.check_out_date)} รวมพัก ${first.nights || 1} คืน 
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px;padding:0 6px;">
+        <div style="font-size:11.5px;color:#475569;font-style:italic;padding-bottom:4px;">
+          ขอขอบพระคุณที่ใช้บริการ /Thank you for staying with us
+        </div>
+        <div class="sign-box" style="min-width:200px;font-size:12.5px;">
+          <div class="sign-line" style="margin-top:30px;">(${first.staff_name || 'เจ้าหน้าที่'})</div>
+          <div>ผู้รับเงิน / ผู้ออกเอกสาร</div>
+        </div>
+      </div>
+    `;
+
+    openCleanPrintWindow(bodyHtml, rows.length);
+    return;
+  }
+
+  // ==================== 2. ใบยืนยันการจองห้องพัก (BOOKING / WB-) ====================
+  const qrImgHtml = settings.resort_qr_data
+    ? `<img src="${settings.resort_qr_data}" style="width:74px;height:74px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:2px;" />`
+    : '';
+  const qrPaymentBoxHtml = (qrImgHtml || settings.bank_account_no)
+    ? `
+      <div style="display:flex;align-items:center;gap:10px;border:1.5px solid #0f766e;background:#f0fdf4;border-radius:8px;padding:6px 10px;">
+        ${qrImgHtml}
+        <div style="font-size:10.5px;line-height:1.35;">
+          ${settings.bank_name ? `<div style="display:inline-block;background:#0ea5e9;color:#fff;font-weight:700;padding:1px 7px;border-radius:4px;font-size:10px;margin-bottom:2px;">${settings.bank_name}</div>` : ''}
+          <div style="color:#0f766e;font-weight:700;">สแกนชำระยอดค้างสุทธิ</div>
+          <div style="font-size:14px;font-weight:800;color:#dc2626;">${balanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท</div>
+          <div style="color:#334155;">เลขบัญชี: <b>${settings.bank_account_no || '-'}</b></div>
+          <div style="color:#475569;">${settings.bank_account_name || ''}</div>
+        </div>
+      </div>
+    `
+    : `<div></div>`;
+
+  const bookingBodyHtml = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #b45309;padding-bottom:6px;margin-bottom:6px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        ${logoHtml}
+        <div>
+          <div style="font-size:16px;font-weight:700;color:#0f766e;line-height:1.2;">${settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท'}</div>
+          <div style="font-size:10.5px;font-weight:700;color:#475569;">${settings.resort_name_en || ''}</div>
+          <div style="font-size:10.5px;color:#334155;margin-top:2px;">${settings.resort_address || ''}</div>
+          <div style="font-size:10.5px;color:#334155;">โทร: ${settings.resort_phone || '-'}</div>
+          <div style="font-size:10.5px;color:#334155;">เลขประจำตัวผู้เสียภาษี: ${settings.resort_tax_id || '-'}</div>
+        </div>
+      </div>
+      <div style="text-align:right;font-size:11.5px;">
+        <div style="font-size:14.5px;font-weight:800;color:#b45309;margin-bottom:3px;">ใบยืนยันการจอง / BOOKING</div>
+        <div><b>เลขที่เอกสาร:</b> ${first.doc_number}</div>
+        <div><b>วันที่:</b> ${docDateOnly}</div>
       </div>
     </div>
 
-    <div class="cust-box">
-      <div style="width:100%; line-height:1.45;">
-        <div style="margin-bottom:1px;">
-          <strong>ลูกค้า:</strong> <span>${bill.customer_name}</span>
-          ${bill.customer_phone ? `<span style="margin-left:10px;">(โทร: ${bill.customer_phone})</span>` : ''}
-        </div>
-        <div style="color:#374151; margin-bottom:1px;"><strong>ที่อยู่:</strong> ${bill.customer_address || ''}</div>
-        <div style="color:#374151;"><strong>เลขประจำตัวผู้เสียภาษี:</strong> ${bill.customer_tax_id || ''}</div>
+    <div class="cust-box" style="padding:5px 9px;margin-bottom:6px;font-size:12.5px;">
+      <div style="width:100%;line-height:1.35;">
+        <div><b>ชื่อผู้จอง / เจ้าภาพ:</b> ${first.customer_name} &nbsp;&nbsp;&nbsp; <b>โทร:</b> ${first.customer_phone || '-'}</div>
+        <div><b>ที่อยู่:</b> ${first.customer_address || '-'}</div>
       </div>
     </div>
 
-    <table class="bill-table">
+    <table class="bill-table" style="font-size:12.5px;margin-bottom:5px;">
       <thead>
         <tr>
-          <th class="text-center col-no">ลำดับ</th>
-          <th>รายการ (ห้องพัก / สินค้าและบริการ)</th>
-          <th class="text-center col-qty">จำนวน</th>
-          <th class="text-right col-price">ราคา/หน่วย</th>
-          <th class="text-right col-total">จำนวนเงิน</th>
+          <th class="text-center" style="width:42px;">ลำดับ</th>
+          <th>รายการห้องพักและบริการเสริม</th>
+          <th class="text-center" style="width:72px;">จำนวน</th>
+          <th class="text-right" style="width:90px;">ราคา/หน่วย</th>
+          <th class="text-right" style="width:105px;">จำนวนเงิน (บาท)</th>
         </tr>
       </thead>
       <tbody>
-        ${rows.join('')}
+        ${rowsHtml}
       </tbody>
-      <tfoot>
-        ${tfootHtml}
-      </tfoot>
     </table>
 
-    <div class="remark-box">
-      <strong>หมายเหตุ:</strong> <span>${autoRemarkText}</span>
-      ${extraRemarkLine}
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:4px;">
+      ${qrPaymentBoxHtml}
+      <table style="border-collapse:collapse;font-size:12px;min-width:220px;margin-left:auto;">
+        <tr>
+          <td style="padding:3px 8px;text-align:right;font-weight:700;color:#334155;">รวมเงิน</td>
+          <td style="padding:3px 8px;text-align:right;font-weight:700;border:1px solid #94a3b8;min-width:95px;">${totalBillAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+        ${totalDiscount > 0 ? `
+        <tr>
+          <td style="padding:3px 8px;text-align:right;font-weight:700;color:#dc2626;">ส่วนลด</td>
+          <td style="padding:3px 8px;text-align:right;font-weight:700;color:#dc2626;border:1px solid #94a3b8;">-${totalDiscount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>` : ''}
+        <tr>
+          <td style="padding:3px 8px;text-align:right;font-weight:700;color:#0f766e;">เงินมัดจำ</td>
+          <td style="padding:3px 8px;text-align:right;font-weight:700;color:#0f766e;border:1px solid #94a3b8;">${paidAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+        <tr style="background:#fef2f2;">
+          <td style="padding:4px 8px;text-align:right;font-weight:800;color:#dc2626;">ค้างชำระ</td>
+          <td style="padding:4px 8px;text-align:right;font-weight:800;color:#dc2626;border:1px solid #94a3b8;font-size:13px;">${balanceDue.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      </table>
     </div>
 
-    <div class="bill-footer">
-      <div style="color:#4b5563;">
-        <div>ขอบคุณที่ใช้บริการ / Thank you for staying with us.</div>
+    <div class="remark-box" style="font-size:11px;line-height:1.35;margin-top:5px;">
+      <b>หมายเหตุ:</b> เข้าพักวันที่ ${formatThaiDateBE(first.check_in_date)} ออกวันที่ ${formatThaiDateBE(first.check_out_date)} รวมพัก ${first.nights || 1} คืน${keyDepositNote}
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px;padding:0 6px;">
+      <div style="font-size:11.5px;color:#475569;font-style:italic;padding-bottom:4px;">
+        ขอขอบพระคุณที่ใช้บริการ ${settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท'}
       </div>
-      <div class="sign-box">
-        <div class="sign-line" style="font-weight:600; color:#111827;">(${bill.staff_name || 'ผู้ดูแลระบบ'})</div>
-        <div style="margin-top:2px;">${signLabel}</div>
+      <div class="sign-box" style="min-width:200px;font-size:11.5px;">
+        <div class="sign-line" style="margin-top:20px;">(${first.staff_name || 'เจ้าหน้าที่'})</div>
+        <div>ผู้รับจอง / ผู้ออกเอกสาร</div>
       </div>
     </div>
   `;
 
-  openCleanPrintWindow(bodyHtml);
+  openCleanPrintWindow(bookingBodyHtml, rows.length);
 }
 
-// 2. พิมพ์ใบลงทะเบียนเข้าพักรายบุคคล (แบบ ร.ร. 3) บนกระดาษ A5 แนวนอน
+// 2. พิมพ์ใบลงทะเบียนเข้าพักรายบุคคล (แบบ ร.ร. 3) หัวบิลโลโก้+ที่อยู่ + ขยายตัวหนังสือลูกค้าให้อ่านสบายตา (A6 แนวตั้ง ชิดบนซ้าย)
 function printRegistrationRr3Single(bill, settings) {
-  const resortName = settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท';
+  const resortNameTh = settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท';
+  const resortNameEn = settings.resort_name_en || 'WANNA GARDEN RESORT';
+  const billLogoSrc = settings.resort_bill_logo_data || settings.resort_logo_data || '';
+  const logoHtml = billLogoSrc
+    ? `<img src="${billLogoSrc}" style="width:44px;height:44px;object-fit:contain;border-radius:8px;flex-shrink:0;" />`
+    : '';
+
+  const checkInTime = bill.created_at ? formatTime24Only(bill.created_at) : formatTime24Only(new Date());
+  const dot = (val, widthPx = 110) => val
+    ? `<span style="border-bottom:1px dotted #334155;padding:0 4px;font-weight:700;color:#0f172a;">${val}</span>`
+    : `<span style="display:inline-block;border-bottom:1px dotted #475569;width:${widthPx}px;">&nbsp;</span>`;
+
   const bodyHtml = `
-    <div style="border-bottom: 2px solid #0f766e; padding-bottom: 5px; margin-bottom: 8px; display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <div style="font-size:17px; font-weight:700; color:#0f766e;">ใบทะเบียนผู้พัก (แบบ ร.ร. 3)</div>
-        <div style="font-size:12.5px; color:#374151;">${resortName} | โทร: ${settings.resort_phone || '-'}</div>
-      </div>
-      <div style="text-align:right; font-size:13px;">
-        <div><b>ห้องพักเลขที่:</b> <span style="font-size:16px; font-weight:700; color:#0f766e;">${bill.room_code}</span></div>
-        <div><b>อ้างอิงบิล:</b> ${bill.doc_number || '-'}</div>
+    <div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-bottom:4px;">
+      ${logoHtml}
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12.5px;font-weight:700;color:#0f766e;line-height:1.15;">${resortNameTh}</div>
+        <div style="font-size:9px;font-weight:700;color:#475569;letter-spacing:0.3px;">${resortNameEn}</div>
+        <div style="font-size:9px;color:#334155;line-height:1.2;margin-top:1px;">${settings.resort_address || ''}</div>
+        <div style="font-size:9px;color:#334155;">โทร: ${settings.resort_phone || '-'}</div>
       </div>
     </div>
 
-    <table class="bill-table" style="margin-bottom:10px;">
-      <tr>
-        <td style="width:50%; height:30px;"><b>ชื่อ-สกุลผู้พัก:</b> ${bill.customer_name}</td>
-        <td style="width:50%; height:30px;"><b>เลขบัตรประชาชน / Passport:</b> ${bill.customer_tax_id || '.............................................'}</td>
-      </tr>
-      <tr>
-        <td style="height:30px;"><b>สัญชาติ:</b> ${bill.nationality || 'ไทย'} &nbsp;&nbsp;|&nbsp;&nbsp; <b>อาชีพ:</b> ${bill.occupation || '........................'}</td>
-        <td style="height:30px;"><b>เบอร์โทรศัพท์:</b> ${bill.customer_phone || '-'} &nbsp;&nbsp;|&nbsp;&nbsp; <b>ทะเบียนรถ:</b> ${bill.vehicle_plate || '-'}</td>
-      </tr>
-      <tr>
-        <td colspan="2" style="height:30px;"><b>ที่อยู่ปัจจุบัน (ตำบล / อำเภอ / จังหวัด):</b> ${bill.customer_address || '....................................................................................................'}</td>
-      </tr>
-      <tr>
-        <td style="height:30px;"><b>มาจากที่ไหน (ตำบล/จังหวัด):</b> ${bill.coming_from || '........................................'}</td>
-        <td style="height:30px;"><b>จะไปที่ไหนต่อ (ตำบล/จังหวัด):</b> ${bill.going_to || '........................................'}</td>
-      </tr>
-      <tr>
-        <td style="height:30px;"><b>วัน-เวลา ที่เข้ามาพัก:</b> ${formatThaiDateBE(bill.check_in_date)}</td>
-        <td style="height:30px;"><b>กำหนดวันออกไป:</b> ${formatThaiDateBE(bill.check_out_date)} (${bill.nights} คืน)</td>
-      </tr>
-    </table>
-
-    <div class="bill-footer" style="margin-top:16px; justify-content:space-around;">
-      <div class="sign-box">
-        <div class="sign-line">(${bill.customer_name})</div>
-        <div style="margin-top:2px;">ลงชื่อผู้เข้าพัก</div>
+    <div style="border-bottom:1.5px solid #1e293b;padding-bottom:3px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:12.5px;font-weight:700;color:#0f172a;">ใบทะเบียนผู้เข้าพัก (แบบ ร.ร. 3)</div>
+      <div style="text-align:right;font-size:10px;line-height:1.2;">
+        <div><b>ห้องพัก</b> <span style="font-size:12.5px;font-weight:700;color:#0f766e;">${bill.room_code || '....'}</span></div>
+        <div><b>เลขที่</b> ${bill.doc_number || '..............'}</div>
       </div>
-      <div class="sign-box">
-        <div class="sign-line">(${bill.staff_name || 'เจ้าหน้าที่'})</div>
-        <div style="margin-top:2px;">ผู้จัดการ / เจ้าหน้าที่</div>
+    </div>
+
+    <div style="font-size:12px;line-height:2.5;color:#1e293b;">
+      <div>ชื่อผู้เข้าพัก ${dot(bill.customer_name, 240)}</div>
+      <div>เลขบัตร ปชช./Passport ${dot(bill.customer_tax_id, 170)}</div>
+      <div>สัญชาติ ${dot(bill.nationality || 'ไทย', 60)} อาชีพ ${dot(bill.occupation, 150)}</div>
+      <div>ที่อยู่ ${dot(bill.customer_address, 300)}</div>
+	  ${!bill.customer_address ? `<div style="border-bottom:1px dotted #475569;height:20px;margin-bottom:2px;"></div>` : ''}
+      <div>เบอร์โทร ${dot(bill.customer_phone, 100)} ทะเบียนรถ ${dot(bill.vehicle_plate, 85)}</div>
+      <div>มาจาก ${dot(bill.coming_from, 100)} ไปที่ไหน ${dot(bill.going_to, 100)}</div>
+      <div>เข้าพัก ${dot(formatThaiDateBE(bill.check_in_date), 100)} เวลา ${dot(checkInTime, 50)}</div>
+      <div>วันออก ${dot(formatThaiDateBE(bill.check_out_date), 100)} (${bill.nights || 1} คืน)</div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:16px;padding:0 4px;font-size:11.5px;text-align:center;">
+      <div>
+        <div style="border-bottom:1px dotted #334155;width:135px;margin:0 auto 2px auto;height:15px;"></div>
+        <div>ลงนามผู้เข้าพัก</div>
+        <div style="color:#475569;">(${bill.customer_name || '.................................'})</div>
+      </div>
+      <div>
+        <div style="border-bottom:1px dotted #334155;width:135px;margin:0 auto 2px auto;height:15px;"></div>
+        <div>ลงนามผู้จัดการ / เจ้าหน้าที่</div>
+        <div style="color:#475569;">(${bill.staff_name || '.................................'})</div>
       </div>
     </div>
   `;
 
-  openCleanPrintWindow(bodyHtml);
+  openCleanPrintWindow(bodyHtml, 1, 'a6-top-left');
 }
 
 // 3. พิมพ์สมุดทะเบียนผู้พักรวมส่งอำเภอ (ตาราง ร.ร. 3) ขนาด A4 แนวนอน

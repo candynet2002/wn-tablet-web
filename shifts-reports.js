@@ -1,41 +1,55 @@
-// ================= โมดูลจัดการกะงาน (เช้า-บ่าย) และรายงานสรุปผล (รองรับเงินทอน 1,000฿ + สลับคน + สรุปแยกบุคคล) =================
+// ================= โมดูลจัดการรอบปฏิบัติงาน (เช้า / บ่าย-ดึก) เอกสาร ร.ร.3-ร.ร.4 และรายงานการเงิน =================
 
-function getLocalDateIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// คำนวณวันทำการโรงแรมแบบลบ 6 ชั่วโมง (ตัดรอบวันใหม่เวลา 06:00 น. ตามมาตรฐานสากลโรงแรม)
+function getHotelBusinessDateIso(dateObj = new Date()) {
+  const shifted = new Date(dateObj.getTime() - 6 * 60 * 60 * 1000);
+  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}-${String(shifted.getDate()).padStart(2, '0')}`;
 }
 
-// 1. หน้ารายงานสรุปยอดกะงาน เช้า - บ่าย/ดึก (เฉพาะ CEO และ SYSADMIN เท่านั้น)
+// จัดรูปแบบเวลาเป็น 24 ชั่วโมง (00:00 - 23:59) ปราศจาก AM/PM
+function formatTime24Only(dateTimeStr) {
+  if (!dateTimeStr) return '-';
+  const str = String(dateTimeStr).trim();
+  const timeMatch = str.match(/(\d{2}:\d{2})/);
+  if (timeMatch) return `${timeMatch[1]} น.`;
+  const d = new Date(str);
+  if (!isNaN(d.getTime())) {
+    return `${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false })} น.`;
+  }
+  return str;
+}
+
+// 1. หน้ารายงานสรุปยอดรอบปฏิบัติงาน เช้า - บ่าย/ดึก (เฉพาะ CEO และ SYSADMIN เท่านั้น)
 async function renderShiftHistoryReportTab(area) {
   if (currentUser && currentUser.role === 'STAFF') {
     area.innerHTML = `<div style="padding:20px;color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงหน้ารายงานย้อนหลัง (สำหรับผู้บริหารเท่านั้น)</div>`;
     return;
   }
 
-  const todayStr = getLocalDateIso();
+  const todayStr = getHotelBusinessDateIso();
 
   area.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
       <div>
-        <h2>รายงานสรุปยอดกะงาน (กะเช้า / กะบ่าย-ดึก)</h2>
+        <h2>รายงานสรุปยอดรอบปฏิบัติงาน (Shift Report)</h2>
         <div style="font-size:12.5px;color:#64748b;margin-top:2px;">
-          กะเช้า (07:30-17:00 น.) | กะบ่าย-ดึก (17:00-07:30 น.) — เงินทอนตั้งต้นมาตรฐานประจำลิ้นชัก 1,000 บาท
+          รอบเช้า (07:30 - 17:00 น.) | รอบบ่าย-ดึก (17:00 - 07:30 น.) — เงินทอนตั้งต้นมาตรฐานประจำลิ้นชัก 1,000 บาท
         </div>
       </div>
 
       <div style="display:flex;align-items:center;gap:8px;background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;flex-wrap:wrap;">
-        <label style="font-size:12px;font-weight:600;">วันที่:</label>
+        <label style="font-size:12px;font-weight:600;">วันทำการ:</label>
         <input type="date" id="sh-rep-date" value="${todayStr}" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:5px;" />
 
-        <label style="font-size:12px;font-weight:600;">ช่วงกะ:</label>
+        <label style="font-size:12px;font-weight:600;">รอบปฏิบัติงาน:</label>
         <select id="sh-rep-code" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:5px;">
-          <option value="ALL">ทุกกะในวันนี้ (เช้า + บ่าย/ดึก)</option>
-          <option value="DAY">กะเช้า (07:30 - 17:00 น.)</option>
-          <option value="NIGHT">กะบ่าย-ดึก (17:00 - 07:30 น.)</option>
+          <option value="ALL">ทุกรอบในวันนี้ (รอบเช้า + รอบบ่าย-ดึก)</option>
+          <option value="DAY">รอบเช้า (07:30 - 17:00 น.)</option>
+          <option value="NIGHT">รอบบ่าย-ดึก (17:00 - 07:30 น.)</option>
         </select>
 
-        <button type="button" id="btn-load-shift-rep" class="btn-primary" style="padding:6px 14px;">ดูสรุปยอดกะ</button>
-        <button type="button" id="btn-print-shift-handover" class="btn-secondary" style="padding:6px 14px;">พิมพ์ใบส่งมอบกะ (A5)</button>
+        <button type="button" id="btn-load-shift-rep" class="btn-primary" style="padding:6px 14px;">ดูสรุปยอดรอบ</button>
+        <button type="button" id="btn-print-shift-handover" class="btn-secondary" style="padding:6px 14px;">พิมพ์ใบส่งมอบรอบ (A5)</button>
       </div>
     </div>
 
@@ -48,7 +62,12 @@ async function renderShiftHistoryReportTab(area) {
     const businessDate = document.getElementById('sh-rep-date').value;
     const shiftCode = document.getElementById('sh-rep-code').value;
 
-    const res = await window.wnApi.getShiftReportHistory({ businessDate, shiftCode });
+    const res = await window.wnApi.getShiftReportHistory({
+      businessDate,
+      shiftCode,
+      userRole: currentUser ? currentUser.role : 'CEO',
+      userId: currentUser ? currentUser.id : null
+    });
     latestReportData = res || {};
     const {
       shifts = [],
@@ -59,7 +78,6 @@ async function renderShiftHistoryReportTab(area) {
     } = latestReportData;
 
     const defaultFloat = Number((systemInfo && systemInfo.settings && systemInfo.settings.default_opening_cash) || 1000);
-    // โค้ดใหม่: ยึดเงินทอนก้อนเดียวของลิ้นชัก (ไม่นำกะที่ปิดแล้วมาบวกซ้ำ)
     const activeOrLatestShift = shifts.find(s => s.status === 'OPEN') || shifts[shifts.length - 1];
     const totalOpeningCash = shifts.length > 0
       ? Number(activeOrLatestShift.opening_cash || defaultFloat)
@@ -69,25 +87,26 @@ async function renderShiftHistoryReportTab(area) {
     const cashToClearOwner = Math.max(0, drawerCashNow - defaultFloat);
 
     const shiftCardsHtml = shifts.length === 0
-      ? `<div style="padding:14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;color:#92400e;font-size:13px;margin-bottom:16px;">ไม่พบข้อมูลกะงานในวันที่เลือก</div>`
+      ? `<div style="padding:14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;color:#92400e;font-size:13px;margin-bottom:16px;">ไม่พบข้อมูลรอบปฏิบัติงานในวันที่เลือก</div>`
       : shifts.map(s => {
-          const shiftLabel = s.shift_code === 'NIGHT' ? 'กะบ่าย-ดึก (17:00 - 07:30 น.)' : 'กะเช้า (07:30 - 17:00 น.)';
+          const realShiftNo = s.local_id || s.id;
+          const shiftLabel = s.shift_code === 'NIGHT' ? 'รอบบ่าย-ดึก (17:00 - 07:30 น.)' : 'รอบเช้า (07:30 - 17:00 น.)';
           const isOpen = s.status === 'OPEN';
           const opCash = Number(s.opening_cash || defaultFloat);
           const statusBadge = isOpen
-            ? '<span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:10px;font-size:11.5px;font-weight:700;">กำลังเปิดกะ</span>'
-            : '<span style="background:#e2e8f0;color:#334155;padding:3px 10px;border-radius:10px;font-size:11.5px;font-weight:700;">ปิดกะแล้ว</span>';
+            ? '<span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:10px;font-size:11.5px;font-weight:700;">กำลังเปิดรอบ</span>'
+            : '<span style="background:#e2e8f0;color:#334155;padding:3px 10px;border-radius:10px;font-size:11.5px;font-weight:700;">ปิดรอบแล้ว</span>';
           const closeBtnHtml = isOpen
-            ? `<button type="button" class="btn-danger btn-close-this-shift" data-shift-id="${s.id}" data-opening="${opCash}" style="padding:6px 12px;font-size:12px;margin-left:10px;">ปิดกะ #${s.id} & เคลียร์เงินส่งมอบ</button>`
+            ? `<button type="button" class="btn-danger btn-close-this-shift" data-shift-id="${realShiftNo}" data-opening="${opCash}" style="padding:6px 12px;font-size:12px;margin-left:10px;">ปิดรอบ #${realShiftNo} & เคลียร์เงินส่งมอบ</button>`
             : '';
 
           return `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px;font-size:13px;flex-wrap:wrap;gap:8px;">
               <div>
-                <b>กะที่ #${s.id}</b> — <span style="color:var(--primary-dark);font-weight:700;">${shiftLabel}</span> | ผู้เปิดกะ: <b>${s.staff_name}</b>
+                <b>รอบปฏิบัติงานที่ #${realShiftNo}</b> — <span style="color:var(--primary-dark);font-weight:700;">${shiftLabel}</span> | ผู้เปิดรอบ: <b>${s.staff_name || '-'}</b>
                 ${s.active_holder_name ? ` | ผู้ถือลิ้นชักปัจจุบัน: <b style="color:#0369a1;">${s.active_holder_name}</b>` : ''}
                 <div style="font-size:12px;color:#475569;margin-top:3px;">
-                  เปิดกะ: ${s.opened_at} ${s.closed_at ? `| ปิดกะ: ${s.closed_at}` : ''} | <b>เงินทอนตั้งต้น: ${opCash.toLocaleString()} บาท</b>
+                  เปิดรอบ: ${s.opened_at || '-'} ${s.closed_at ? `| ปิดรอบ: ${s.closed_at}` : ''} | <b>เงินทอนตั้งต้น: ${opCash.toLocaleString()} บาท</b>
                 </div>
               </div>
               <div style="display:flex;align-items:center;">
@@ -99,7 +118,7 @@ async function renderShiftHistoryReportTab(area) {
         }).join('');
 
     const byStaffRowsHtml = byStaff.length === 0
-      ? `<tr><td colspan="6" style="padding:14px;text-align:center;color:#64748b;">ยังไม่มีรายการรับ-จ่ายเงินจากลูกค้าในกะนี้ (ยอดเงินทอนตั้งต้นในลิ้นชักพร้อมใช้งาน ${totalOpeningCash.toLocaleString()} บาท)</td></tr>`
+      ? `<tr><td colspan="6" style="padding:14px;text-align:center;color:#64748b;">ยังไม่มีรายการรับ-จ่ายเงินจากลูกค้าในรอบนี้ (ยอดเงินทอนตั้งต้นในลิ้นชักพร้อมใช้งาน ${totalOpeningCash.toLocaleString()} บาท)</td></tr>`
       : byStaff.map(st => `
           <tr style="border-bottom:1px solid #e2e8f0;">
             <td style="padding:8px;"><b>${st.staff_name}</b></td>
@@ -113,7 +132,7 @@ async function renderShiftHistoryReportTab(area) {
 
     const handoverHtml = handovers.length === 0 ? '' : `
       <div class="card-box" style="margin-bottom:18px;border-left:5px solid #0284c7;">
-        <div class="section-heading">บันทึกการส่งมอบลิ้นชักเงินสดตอนสลับคนทำงานในกะ</div>
+        <div class="section-heading">บันทึกการส่งมอบลิ้นชักเงินสดตอนสลับคนทำงานในรอบ</div>
         ${handovers.map(h => `
           <div style="padding:6px 0;border-bottom:1px dashed #cbd5e1;font-size:12.5px;">
             <b>[${h.created_at}]</b> ${h.reason}
@@ -123,7 +142,7 @@ async function renderShiftHistoryReportTab(area) {
     `;
 
     const txRowsHtml = transactions.length === 0
-      ? `<tr><td colspan="8" style="padding:18px;text-align:center;color:#64748b;">ยังไม่มีรายการรับ-จ่ายเงินในช่วงกะที่เลือก</td></tr>`
+      ? `<tr><td colspan="8" style="padding:18px;text-align:center;color:#64748b;">ยังไม่มีรายการรับ-จ่ายเงินในช่วงรอบที่เลือก</td></tr>`
       : transactions.map((tx, idx) => {
           const isCash = tx.payment_channel === 'CASH';
           const isOut = tx.direction === 'OUT';
@@ -134,7 +153,7 @@ async function renderShiftHistoryReportTab(area) {
           return `
             <tr style="border-bottom:1px solid #e2e8f0;">
               <td style="padding:8px;text-align:center;">${idx + 1}</td>
-              <td style="padding:8px;font-size:12px;white-space:nowrap;">${(tx.occurred_at || '').slice(11, 16)} น.</td>
+              <td style="padding:8px;font-size:12px;white-space:nowrap;">${formatTime24Only(tx.occurred_at)}</td>
               <td style="padding:8px;"><b>${tx.doc_number || '-'}</b></td>
               <td style="padding:8px;text-align:center;"><b>${tx.room_code || '-'}</b></td>
               <td style="padding:8px;">${tx.counterparty_name || '-'} <div style="font-size:11px;color:#64748b;">${tx.note || ''}</div></td>
@@ -148,7 +167,6 @@ async function renderShiftHistoryReportTab(area) {
             </tr>
           `;
         }).join('');
-
 
     document.getElementById('shift-report-content').innerHTML = `
       <div style="margin-bottom:14px;">${shiftCardsHtml}</div>
@@ -173,7 +191,7 @@ async function renderShiftHistoryReportTab(area) {
         </div>
 
         <div class="card-box" style="border-left:5px solid var(--primary);">
-          <div style="font-size:12.5px;color:#64748b;">ยอดขายสุทธิประจำกะ (${transactions.length} รายการ)</div>
+          <div style="font-size:12.5px;color:#64748b;">ยอดขายสุทธิประจำรอบ (${transactions.length} รายการ)</div>
           <div style="font-size:22px;font-weight:800;color:var(--primary-dark);margin-top:4px;">${Number(summary.grand_net).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท</div>
           <div style="font-size:11px;color:#475569;margin-top:4px;">ไม่รวมเงินทอนตั้งต้น ${totalOpeningCash.toLocaleString()}฿</div>
         </div>
@@ -182,7 +200,7 @@ async function renderShiftHistoryReportTab(area) {
       ${handoverHtml}
 
       <div class="card-box" style="margin-bottom:18px;">
-        <div class="section-heading">สรุปยอดรับ-จ่ายแยกตามผู้ปฏิบัติงานในกะ (ตรวจสอบรายบุคคล)</div>
+        <div class="section-heading">สรุปยอดรับ-จ่ายแยกตามผู้ปฏิบัติงานในรอบ (ตรวจสอบรายบุคคล)</div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead>
             <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
@@ -199,22 +217,33 @@ async function renderShiftHistoryReportTab(area) {
       </div>
 
       <div class="card-box">
-        <div class="section-heading">รายละเอียดรายการเงินเข้า-ออกทั้งหมดในกะ (${formatThaiDateBE(businessDate)})</div>
+        <div class="section-heading">รายละเอียดรายการเงินเข้า-ออกทั้งหมดในรอบ (${formatThaiDateBE(businessDate)})</div>
         <div style="overflow-x:auto;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
             <thead>
               <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
                 <th style="padding:8px;text-align:center;width:45px;">ที่</th>
-                <th style="padding:8px;text-align:left;width:75px;">เวลา</th>
+                <th style="padding:8px;text-align:left;width:80px;">เวลา (24 ชม.)</th>
                 <th style="padding:8px;text-align:left;width:120px;">เลขที่บิล</th>
-                <th style="padding:8px;text-align:left;width:70px;">ห้อง</th>
+                <th style="padding:8px;text-align:center;width:65px;">ห้อง</th>
                 <th style="padding:8px;text-align:left;">ลูกค้า / รายละเอียด</th>
                 <th style="padding:8px;text-align:left;width:140px;">ผู้ทำรายการ</th>
-                <th style="padding:8px;text-align:center;width:80px;">ช่องทาง</th>
-                <th style="padding:8px;text-align:right;width:110px;">จำนวนเงิน</th>
+                <th style="padding:8px;text-align:right;width:115px;color:#166534;">เงินสด</th>
+                <th style="padding:8px;text-align:right;width:115px;color:#1e40af;">เงินโอน</th>
               </tr>
             </thead>
             <tbody>${txRowsHtml}</tbody>
+            <tfoot>
+              <tr style="background:#f1f5f9;font-weight:800;border-top:2px solid #cbd5e1;">
+                <td colspan="6" style="padding:9px;text-align:right;color:#0f766e;">รวมยอดสุทธิ (เงินสด / เงินโอน):</td>
+                <td style="padding:9px;text-align:right;color:${Number(summary.net_cash) < 0 ? '#dc2626' : '#166534'};">
+                  ${Number(summary.net_cash || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+                </td>
+                <td style="padding:9px;text-align:right;color:${Number(summary.net_transfer) < 0 ? '#dc2626' : '#1e40af'};">
+                  ${Number(summary.net_transfer || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
@@ -242,15 +271,16 @@ async function renderShiftHistoryReportTab(area) {
   await loadShiftReport();
 }
 
-// 2. หน้าสรุปยอดส่งกะปัจจุบัน & ปุ่มปิดกะ (STAFF ONLY — เห็นเฉพาะกะปัจจุบันของตัวเอง+เพื่อนร่วมกะ ห้ามดูย้อนหลัง)
-// 2. หน้าสรุปยอดส่งกะปัจจุบัน & ปุ่มปิดกะ (STAFF ONLY — เห็นเฉพาะกะปัจจุบันของตัวเอง+เพื่อนร่วมกะ ห้ามดูย้อนหลัง)
+// 2. หน้าสรุปยอดส่งรอบปัจจุบัน & ปุ่มปิดรอบ (STAFF ONLY)
 async function renderStaffShiftTab(area) {
-  const data = await window.wnApi.getCurrentShiftSummary(currentShift.id);
+  const targetShiftId = currentShift ? (currentShift.local_id || currentShift.id) : 0;
+  const data = await window.wnApi.getCurrentShiftSummary(targetShiftId);
   const { shift, totals = {}, ledgerTotals, bills = [] } = data || {};
   if (!shift) {
-    area.innerHTML = `<div class="card-box" style="color:#b45309;font-weight:700;">⚠️ ยังไม่พบข้อมูลกะทำงานที่เปิดอยู่ในขณะนี้ (กรุณาเปิดกะที่เครื่องแม่ก่อนครับ)</div>`;
+    area.innerHTML = `<div class="card-box" style="color:#b45309;font-weight:700;">⚠️ ยังไม่พบข้อมูลรอบปฏิบัติงานที่เปิดอยู่ในขณะนี้ (กรุณาเปิดรอบปฏิบัติงานที่เครื่องแม่ก่อนครับ)</div>`;
     return;
   }
+  const realShiftNo = shift.local_id || shift.id;
   const defaultFloat = Number((systemInfo && systemInfo.settings && systemInfo.settings.default_opening_cash) || 1000);
   const openingCash = shift ? Number(shift.opening_cash || defaultFloat) : defaultFloat;
 
@@ -274,22 +304,22 @@ async function renderStaffShiftTab(area) {
     </tr>
   `).join('');
   if (bills.length === 0) {
-    billRows = `<tr><td colspan="5" style="padding:16px;text-align:center;color:#64748b;">ยังไม่มีรายการรับเงินจากลูกค้าในกะทำงานนี้ (เงินทอนตั้งต้นในลิ้นชัก ${openingCash.toLocaleString()} บาท)</td></tr>`;
+    billRows = `<tr><td colspan="5" style="padding:16px;text-align:center;color:#64748b;">ยังไม่มีรายการรับเงินจากลูกค้าในรอบปฏิบัติงานนี้ (เงินทอนตั้งต้นในลิ้นชัก ${openingCash.toLocaleString()} บาท)</td></tr>`;
   }
 
-  const shiftLabel = shift && shift.shift_code === 'NIGHT' ? 'กะบ่าย-ดึก (17:00 - 07:30 น.)' : 'กะเช้า (07:30 - 17:00 น.)';
+  const shiftLabel = shift && shift.shift_code === 'NIGHT' ? 'รอบบ่าย-ดึก (17:00 - 07:30 น.)' : 'รอบเช้า (07:30 - 17:00 น.)';
 
   area.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
       <div>
-        <h2>สรุปยอดส่งกะปัจจุบัน — กะที่ #${shift.id} (${shiftLabel})</h2>
+        <h2>สรุปยอดส่งรอบปัจจุบัน — รอบปฏิบัติงานที่ #${realShiftNo} (${shiftLabel})</h2>
         <div style="font-size:12.5px;color:#64748b;margin-top:2px;">
-          ผู้เปิดกะ: <b>${shift.staff_name}</b> | ผู้ถือลิ้นชักปัจจุบัน: <b style="color:#0369a1;">${shift.active_holder_name || shift.staff_name}</b> (แสดงยอดรวมทั้งกะเพื่อตรวจนับร่วมกัน)
+          ผู้เปิดรอบ: <b>${shift.staff_name}</b> | ผู้ถือลิ้นชักปัจจุบัน: <b style="color:#0369a1;">${shift.active_holder_name || shift.staff_name}</b> (แสดงยอดรวมทั้งรอบเพื่อตรวจนับร่วมกัน)
         </div>
       </div>
       <div style="display:flex;gap:8px;">
-        <button type="button" id="btn-print-staff-shift" class="btn-secondary">พิมพ์ใบส่งมอบกะ (A5)</button>
-        <button type="button" id="btn-close-shift-now" class="btn-danger">ปิดกะทำงาน & เคลียร์เงินส่งมอบ</button>
+        <button type="button" id="btn-print-staff-shift" class="btn-secondary">พิมพ์ใบสรุปยอดส่งมอบ (A5)</button>
+        <button type="button" id="btn-close-shift-now" class="btn-danger">ปิดรอบปฏิบัติงาน & เคลียร์เงินส่งมอบ</button>
       </div>
     </div>
 
@@ -313,14 +343,14 @@ async function renderStaffShiftTab(area) {
       </div>
 
       <div class="card-box" style="border-left:5px solid var(--primary);">
-        <div style="font-size:12.5px;color:#64748b;">ยอดขายสุทธิในกะนี้ (${totals.total_bills} บิล)</div>
+        <div style="font-size:12.5px;color:#64748b;">ยอดขายสุทธิในรอบนี้ (${totals.total_bills || bills.length} บิล)</div>
         <div style="font-size:22px;font-weight:800;color:var(--primary-dark);margin-top:4px;">${(netCashFlow + netTransfer).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท</div>
         <div style="font-size:11px;color:#475569;margin-top:4px;">ไม่รวมเงินทอนตั้งต้น ${openingCash.toLocaleString()}฿</div>
       </div>
     </div>
 
     <div class="card-box">
-      <div class="section-heading">รายการบิลทั้งหมดในกะปัจจุบัน (รวมรายการที่รับร่วมกันในกะ)</div>
+      <div class="section-heading">รายการบิลทั้งหมดในรอบปฏิบัติงานปัจจุบัน</div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         <thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;"><th style="padding:8px;text-align:left;">เลขที่บิล</th><th style="padding:8px;text-align:left;">ห้องพัก</th><th style="padding:8px;text-align:left;">ชื่อลูกค้า</th><th style="padding:8px;text-align:left;">ช่องทางชำระ</th><th style="padding:8px;text-align:right;">ยอดชำระ</th></tr></thead>
         <tbody>${billRows}</tbody>
@@ -329,13 +359,13 @@ async function renderStaffShiftTab(area) {
   `;
 
   document.getElementById('btn-print-staff-shift').addEventListener('click', async () => {
-    const bDate = shift.business_date || getLocalDateIso();
+    const bDate = shift.business_date || getHotelBusinessDateIso();
     const repData = await window.wnApi.getShiftReportHistory({ businessDate: bDate, shiftCode: shift.shift_code });
     printShiftHandoverA5(repData, bDate, shift.shift_code, systemInfo.settings);
   });
 
   document.getElementById('btn-close-shift-now').addEventListener('click', () => {
-    openCloseShiftModal(currentShift.id, {
+    openCloseShiftModal(realShiftNo, {
       openingCash,
       standardFloat: defaultFloat,
       net_cash: netCashFlow
@@ -355,16 +385,16 @@ function openCloseShiftModal(shiftId, summaryData, onClosedCallback) {
   backdrop.innerHTML = `
     <div class="modal-box" style="max-width:460px;">
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
-        <h3 style="color:#dc2626;">ปิดกะทำงาน #${shiftId} & เคลียร์เงินส่งมอบ</h3>
+        <h3 style="color:#dc2626;">ปิดรอบปฏิบัติงาน #${shiftId} & เคลียร์เงินส่งมอบ</h3>
         <button type="button" id="cls-sh-x" style="border:none;background:none;font-size:20px;cursor:pointer;">&times;</button>
       </div>
 
       <div style="background:#f8fafc;padding:12px;border-radius:8px;font-size:13px;margin-bottom:12px;border:1px solid #cbd5e1;line-height:1.8;">
-        <div style="display:flex;justify-content:space-between;"><span>เงินทอนตั้งต้นประจำกะ:</span><b>${openingAmt.toLocaleString()} บาท</b></div>
-        <div style="display:flex;justify-content:space-between;"><span>ยอดรับ-จ่ายเงินสดสุทธิในกะ:</span><b style="color:#166534;">${netCashFlow >= 0 ? '+' : ''}${netCashFlow.toLocaleString()} บาท</b></div>
+        <div style="display:flex;justify-content:space-between;"><span>เงินทอนตั้งต้นประจำรอบ:</span><b>${openingAmt.toLocaleString()} บาท</b></div>
+        <div style="display:flex;justify-content:space-between;"><span>ยอดรับ-จ่ายเงินสดสุทธิในรอบ:</span><b style="color:#166534;">${netCashFlow >= 0 ? '+' : ''}${netCashFlow.toLocaleString()} บาท</b></div>
         <hr style="margin:6px 0;border-color:#cbd5e1;" />
         <div style="display:flex;justify-content:space-between;font-size:14.5px;"><span>เงินสดรวมทั้งหมดในลิ้นชัก:</span><b>${expectedInDrawer.toLocaleString()} บาท</b></div>
-        <div style="display:flex;justify-content:space-between;color:#0369a1;"><span>หัก เงินทอนเก็บไว้ในลิ้นชักกะถัดไป:</span><b>-${floatAmt.toLocaleString()} บาท</b></div>
+        <div style="display:flex;justify-content:space-between;color:#0369a1;"><span>หัก เงินทอนเก็บไว้ในลิ้นชักรอบถัดไป:</span><b>-${floatAmt.toLocaleString()} บาท</b></div>
         <div style="display:flex;justify-content:space-between;font-size:16px;color:#b91c1c;background:#fee2e2;padding:6px 8px;border-radius:6px;margin-top:6px;">
           <b>ยอดเงินสดที่ต้องเคลียร์ส่งเจ้าของ:</b><b>${cashToClear.toLocaleString()} บาท</b>
         </div>
@@ -377,7 +407,7 @@ function openCloseShiftModal(shiftId, summaryData, onClosedCallback) {
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
         <button type="button" id="cls-sh-cancel" class="btn-secondary">ยกเลิก</button>
-        <button type="button" id="cls-sh-confirm" class="btn-danger">ยืนยันปิดกะ & เคลียร์ยอด</button>
+        <button type="button" id="cls-sh-confirm" class="btn-danger">ยืนยันปิดรอบ & เคลียร์ยอด</button>
       </div>
     </div>
   `;
@@ -393,26 +423,37 @@ function openCloseShiftModal(shiftId, summaryData, onClosedCallback) {
     closePopup();
     if (res.success) {
       alert(
-        `ปิดกะ #${shiftId} เรียบร้อยแล้ว!\n` +
+        `ปิดรอบปฏิบัติงาน #${shiftId} เรียบร้อยแล้ว!\n` +
         `• เงินสดนับได้จริงในลิ้นชัก: ${actual.toLocaleString()} บาท\n` +
         `• เหลือเงินทอนไว้ในลิ้นชัก: ${floatAmt.toLocaleString()} บาท\n` +
         `• ยอดเงินสดเคลียร์ส่งเจ้าของ: ${clearOut.toLocaleString()} บาท\n` +
         `• ส่วนต่างจากระบบ: ${res.diff.toLocaleString()} บาท`
       );
       if (onClosedCallback) onClosedCallback();
+    } else if (res.message) {
+      alert(res.message);
     }
   });
 }
+// ฟังก์ชันย่อชื่อผู้ลงรายการ (ตัดนามสกุลออก เอาเฉพาะชื่อต้นสูงสุด 6 ตัวอักษร + ***)
+function formatShortStaffName(fullName) {
+  if (!fullName) return '-';
+  const firstName = String(fullName).trim().split(/\s+/)[0];
+  const chars = Array.from(firstName);
+  if (chars.length > 6) {
+    return chars.slice(0, 6).join('') + '***';
+  }
+  return firstName;
+}
 
 function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
-  const { shifts, summary, byStaff = [], transactions } = reportData;
-  const shiftTitle = shiftCode === 'DAY' ? 'กะเช้า (07:30 - 17:00 น.)' : (shiftCode === 'NIGHT' ? 'กะบ่าย-ดึก (17:00 - 07:30 น.)' : 'รวมทุกกะประจำวัน');
+  const { shifts = [], summary = {}, byStaff = [], transactions = [] } = reportData || {};
+  const shiftTitle = shiftCode === 'DAY' ? 'รอบเช้า (07:30 - 17:00 น.)' : (shiftCode === 'NIGHT' ? 'รอบบ่าย-ดึก (17:00 - 07:30 น.)' : 'รวมทุกรอบประจำวันทำการ');
   const rawNames = byStaff.length > 0 ? byStaff.map(s => s.staff_name) : shifts.map(s => s.staff_name);
   const staffNames = [...new Set(rawNames.filter(Boolean))].join(', ') || currentUser.full_name;
 
   const defaultFloat = Number((settings && settings.default_opening_cash) || 1000);
   const activeOrLatestShift = shifts.find(s => s.status === 'OPEN') || shifts[shifts.length - 1];
-  // ชื่อพนักงานคนสุดท้ายที่ถือลิ้นชัก / กดส่งมอบเงิน (ชื่อเดียว)
   const handoverStaffName = (activeOrLatestShift && (activeOrLatestShift.active_holder_name || activeOrLatestShift.staff_name)) || currentUser.full_name;
 
   const totalOpening = shifts.length > 0 ? Number(activeOrLatestShift.opening_cash || defaultFloat) : 0;
@@ -427,94 +468,114 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
         const formattedAmt = `${isOut ? '-' : ''}${amt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}`;
         const colorStyle = isOut ? 'color:#dc2626;' : 'color:#111827;';
 
+        // จัดข้อความช่อง "รายการ" (ห้อง + รายละเอียดรายการเงิน ไม่แสดงชื่อลูกค้า)
+        const roomLabel = (t.room_code && t.room_code !== '-') ? `<b>${t.room_code}</b> ` : '';
+        let itemDesc = (t.note || '').trim();
+        if (!itemDesc) {
+          const catMap = {
+            ROOM_PAYMENT: 'ค่าบริการห้องพัก',
+            SHORT_TIME: 'พักชั่วคราว',
+            DEPOSIT: 'มัดจำจองห้องพัก',
+            KEY_DEPOSIT_IN: 'รับมัดจำกุญแจ',
+            KEY_DEPOSIT_OUT: 'คืนมัดจำกุญแจ',
+            KEY_DEPOSIT_REFUND: 'คืนมัดจำกุญแจ',
+            EXTRA_FEE: 'ค่าบริการเสริม / ต่อเวลา',
+            EXTEND_TIME: 'ต่อเวลาพักชั่วคราว',
+            EXPENSE: 'รายจ่ายย่อย'
+          };
+          itemDesc = catMap[t.category] || 'รายการเงิน';
+        }
+        // แปลงคำอังกฤษในวงเล็บให้กระชับอ่านง่าย
+        itemDesc = itemDesc
+          .replace(/\(SHORT_TIME\)/gi, 'พักชั่วคราว')
+          .replace(/\(OVERNIGHT\)/gi, 'ค้างคืน')
+          .replace(/รับชำระค่าห้อง\s*พักชั่วคราว/g, 'พักชั่วคราว')
+          .replace(/รับชำระค่าห้อง\s*ค้างคืน/g, 'ค่าบริการห้องพัก');
+
         return `
           <tr>
             <td class="text-center">${idx + 1}</td>
-            <td>${(t.occurred_at || '').slice(11, 16)} น.</td>
-            <td>${t.doc_number || '-'}</td>
-            <td class="text-center"><b>${t.room_code || '-'}</b></td>
-            <td>${t.counterparty_name || '-'} ${t.note ? `<span style="color:#4b5563;font-size:11px;">(${t.note})</span>` : ''}</td>
-            <td>${t.staff_name || '-'}</td>
-            <td class="text-right" style="font-weight:600;${isCash ? colorStyle : 'color:#9ca3af;'}">
-              ${isCash ? formattedAmt : '-'}
-            </td>
+            <td style="white-space:nowrap;">${formatTime24Only(t.occurred_at)}</td>
+            <td style="white-space:nowrap;">${formatShortStaffName(t.staff_name)}</td>
+            <td>${roomLabel}${itemDesc}</td>
             <td class="text-right" style="font-weight:600;${!isCash ? colorStyle : 'color:#9ca3af;'}">
               ${!isCash ? formattedAmt : '-'}
+            </td>
+            <td class="text-right" style="font-weight:600;${isCash ? colorStyle : 'color:#9ca3af;'}">
+              ${isCash ? formattedAmt : '-'}
             </td>
           </tr>
         `;
       }).join('')
-    : `<tr><td colspan="8" class="text-center" style="color:#6b7280;">ไม่มีรายการรับ-จ่ายในรอบกะนี้</td></tr>`;
+    : `<tr><td colspan="6" class="text-center" style="color:#6b7280;">ไม่มีรายการรับ-จ่ายในรอบปฏิบัติงานนี้</td></tr>`;
 
   const bodyHtml = `
     <div style="border-bottom:2px solid #0f766e;padding-bottom:5px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <div style="font-size:16px;font-weight:700;color:#0f766e;">ใบสรุปยอดส่งมอบกะทำงาน (SHIFT HANDOVER)</div>
+        <div style="font-size:16px;font-weight:700;color:#0f766e;">ใบสรุปยอดส่งมอบรอบปฏิบัติงาน (SHIFT HANDOVER)</div>
         <div style="font-size:12px;color:#374151;">${settings.resort_name_th || 'วรรณา การ์เด้น รีสอร์ท'}</div>
       </div>
       <div style="text-align:right;font-size:12px;">
-        <div><b>วันที่:</b> ${formatThaiDateBE(businessDate)}</div>
-        <div><b>รอบกะ:</b> ${shiftTitle}</div>
+        <div><b>วันทำการ:</b> ${formatThaiDateBE(businessDate)}</div>
+        <div><b>รอบปฏิบัติงาน:</b> ${shiftTitle}</div>
       </div>
     </div>
 
     <div class="cust-box" style="margin-bottom:6px;font-size:12px;">
-      <div><b>ผู้ปฏิบัติงานในกะ:</b> ${staffNames}</div>
+      <div><b>ผู้ปฏิบัติงานในรอบ:</b> ${staffNames}</div>
       <div><b>จำนวนรายการ:</b> ${transactions.length} รายการ</div>
     </div>
 
     <table class="bill-table" style="margin-bottom:8px;font-size:11.5px;">
-        <thead>
-          <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;">
-            <th style="padding:10px;text-align:center;width:45px;">ที่</th>
-            <th style="padding:10px;text-align:left;width:75px;">เวลา</th>
-            <th style="padding:10px;text-align:left;width:120px;">เลขที่บิล</th>
-            <th style="padding:10px;text-align:center;width:60px;">ห้อง</th>
-            <th style="padding:10px;text-align:left;">ลูกค้า / รายละเอียด</th>
-            <th style="padding:10px;text-align:left;width:140px;">ผู้ทำรายการ</th>
-            <th style="padding:10px;text-align:right;width:110px;color:#166534;">เงินสด</th>
-            <th style="padding:10px;text-align:right;width:110px;color:#1e40af;">เงินโอน</th>
-          </tr>
-        </thead>
-        <tbody>${txRowsHtml}</tbody>
-        <tfoot>
-          <tr style="background:#f1f5f9;font-weight:800;border-top:2px solid #cbd5e1;">
-            <td colspan="6" style="padding:10px;text-align:right;color:#0f766e;">รวมยอดสุทธิประจำรายการ (เงินสด / เงินโอน):</td>
-            <td style="padding:10px;text-align:right;color:${Number(summary.net_cash) < 0 ? '#dc2626' : '#166534'};">
-              ${Number(summary.net_cash || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
-            </td>
-            <td style="padding:10px;text-align:right;color:${Number(summary.net_transfer) < 0 ? '#dc2626' : '#1e40af'};">
-              ${Number(summary.net_transfer || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
-            </td>
-          </tr>
-        </tfoot>
+      <thead>
+        <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;">
+          <th style="padding:7px;text-align:center;width:36px;">ที่</th>
+          <th style="padding:7px;text-align:left;width:72px;">เวลา</th>
+          <th style="padding:7px;text-align:left;width:85px;">ผู้ลงรายการ</th>
+          <th style="padding:7px;text-align:left;">รายการ</th>
+          <th style="padding:7px;text-align:right;width:95px;color:#1e40af;">เงินโอน</th>
+          <th style="padding:7px;text-align:right;width:95px;color:#166534;">เงินสด</th>
+        </tr>
+      </thead>
+      <tbody>${txRowsHtml}</tbody>
+      <tfoot>
+        <tr style="background:#f1f5f9;font-weight:800;border-top:2px solid #cbd5e1;">
+          <td colspan="4" style="padding:8px;text-align:right;color:#0f766e;">รวมยอดสุทธิประจำรายการ (เงินโอน / เงินสด):</td>
+          <td style="padding:8px;text-align:right;color:${Number(summary.net_transfer) < 0 ? '#dc2626' : '#1e40af'};">
+            ${Number(summary.net_transfer || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+          </td>
+          <td style="padding:8px;text-align:right;color:${Number(summary.net_cash) < 0 ? '#dc2626' : '#166534'};">
+            ${Number(summary.net_cash || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}฿
+          </td>
+        </tr>
+      </tfoot>
     </table>
 
     <table class="bill-table" style="margin-bottom:8px;font-size:12px;">
       <thead>
         <tr>
-          <th>รายการสรุปยอดเงินประจำกะ</th>
+          <th>รายการสรุปยอดเงินประจำรอบปฏิบัติงาน</th>
           <th class="text-right" style="width:135px;">จำนวนเงิน (บาท)</th>
         </tr>
       </thead>
       <tbody>
         <tr><td>1. เงินทอนตั้งต้นประจำลิ้นชัก (Opening Float)</td><td class="text-right">${totalOpening.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
-        <tr><td>2. ยอดรับเงินสดรวม (Cash In) / หักคืนมัดจำ (-${Number(summary.cash_out).toLocaleString()})</td><td class="text-right">${Number(summary.net_cash).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
+        <tr><td>2. ยอดรับเงินสดรวม (Cash In) / หักคืนมัดจำ (-${Number(summary.cash_out || 0).toLocaleString()})</td><td class="text-right">${Number(summary.net_cash || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
         <tr style="background:#f8fafc;font-weight:700;"><td>3. เงินสดรวมทั้งหมดในลิ้นชัก (Total Cash in Drawer)</td><td class="text-right">${drawerTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
-        <tr><td>4. หัก เงินทอนเก็บไว้ในลิ้นชักสำหรับกะถัดไป</td><td class="text-right">-${defaultFloat.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
+        <tr><td>4. หัก เงินทอนเก็บไว้ในลิ้นชักสำหรับรอบถัดไป</td><td class="text-right">-${defaultFloat.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
         <tr style="background:#f0fdf4;font-weight:800;"><td>5. ยอดเงินสดสุทธิที่เคลียร์ส่งมอบเจ้าของ (Cash Drop)</td><td class="text-right" style="color:#166534;font-size:13.5px;">${clearToOwner.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
-        <tr><td>6. ยอดเงินโอนสุทธิเข้าบัญชีธนาคาร (Net Transfer)</td><td class="text-right" style="color:#1e40af;font-weight:700;">${Number(summary.net_transfer).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
+        <tr><td>6. ยอดเงินโอนสุทธิเข้าบัญชีธนาคาร (Net Transfer)</td><td class="text-right" style="color:#1e40af;font-weight:700;">${Number(summary.net_transfer || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td></tr>
       </tbody>
     </table>
 
     <div class="bill-footer" style="margin-top:10px;justify-content:space-around;">
       <div class="sign-box">
         <div class="sign-line">(${handoverStaffName})</div>
-        <div>ผู้ส่งมอบกะ / พนักงานเคาน์เตอร์</div>
+        <div>ผู้ส่งมอบรอบ / พนักงานเคาน์เตอร์</div>
       </div>
       <div class="sign-box">
         <div class="sign-line">(...................................................)</div>
-        <div>ผู้รับมอบกะ / เจ้าของรีสอร์ท</div>
+        <div>ผู้รับมอบรอบ / เจ้าของรีสอร์ท</div>
       </div>
     </div>
   `;
@@ -522,17 +583,130 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
   openCleanPrintWindow(bodyHtml, transactions.length + 4);
 }
 
-// 3. หน้ารายงานรายได้ & สมุดทะเบียนผู้พัก ร.ร. 3 (CEO / SYSADMIN ONLY)
-async function renderCeoReportTab(area) {
-  const todayStr = getLocalDateIso();
+
+// 3. หน้าเอกสาร & ทะเบียนผู้พัก (ร.ร. 3 / ร.ร. 4 & ระเบียนบิลย้อนหลัง) — เข้าได้ทั้ง STAFF, CEO, SYSADMIN
+async function renderDocumentsRr3Tab(area) {
+  const todayStr = getHotelBusinessDateIso();
   area.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
-      <h2>รายงานสรุปรายได้ & สมุดทะเบียนผู้พัก (ร.ร. 3) ส่งอำเภอ</h2>
+      <div>
+        <h2>ระเบียนบิล & สมุดทะเบียนผู้พัก (ร.ร. 3 / ร.ร. 4) ส่งราชการ</h2>
+        <div style="font-size:12.5px;color:#64748b;margin-top:2px;">
+          พิมพ์ใบเสร็จรับเงิน (WN-), ใบจอง (WB-), ใบลงทะเบียนเข้าพัก ร.ร. 3 รายบุคคล และสมุดทะเบียนผู้พักรวมส่งอำเภอ
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;flex-wrap:wrap;">
+        <label style="font-size:12px;font-weight:600;">ตั้งแต่วันที่:</label>
+        <input type="date" id="doc-start" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
+        <label style="font-size:12px;font-weight:600;">ถึงวันที่:</label>
+        <input type="date" id="doc-end" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
+        <button type="button" id="btn-load-docs" class="btn-primary" style="padding:6px 14px;">ค้นหาเอกสาร</button>
+        <button type="button" id="btn-print-rr3-all" class="btn-secondary" style="padding:6px 14px;">พิมพ์สมุด ร.ร. 3 / ร.ร. 4 (A4 แนวนอน)</button>
+      </div>
+    </div>
+    <div class="card-box">
+      <div class="section-heading">รายการผู้เข้าพักและเอกสารบิลในช่วงวันที่เลือก</div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
+              <th style="padding:8px;text-align:center;width:45px;">ที่</th>
+              <th style="padding:8px;text-align:left;width:125px;">เลขที่บิล</th>
+              <th style="padding:8px;text-align:center;width:65px;">ห้อง</th>
+              <th style="padding:8px;text-align:left;">ชื่อ-นามสกุลผู้พัก</th>
+              <th style="padding:8px;text-align:left;width:120px;">เบอร์โทร</th>
+              <th style="padding:8px;text-align:center;width:100px;">เข้าพัก</th>
+              <th style="padding:8px;text-align:center;width:100px;">กำหนดออก</th>
+              <th style="padding:8px;text-align:center;width:190px;">พิมพ์เอกสาร</th>
+            </tr>
+          </thead>
+          <tbody id="doc-rr3-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  let loadedRows = [];
+
+  async function loadDocList() {
+    const startDate = document.getElementById('doc-start').value;
+    const endDate = document.getElementById('doc-end').value;
+    loadedRows = await window.wnApi.getRr3List({ startDate, endDate });
+    const tbody = document.getElementById('doc-rr3-tbody');
+
+    if (!loadedRows || loadedRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="padding:18px;text-align:center;color:#64748b;">ไม่พบรายการเอกสารในช่วงวันที่เลือก</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = loadedRows.map((b, idx) => `
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:8px;text-align:center;">${idx + 1}</td>
+        <td style="padding:8px;"><b>${b.doc_number || '(ยังไม่ล็อกเลข)'}</b></td>
+        <td style="padding:8px;text-align:center;"><b>${b.room_code || '-'}</b></td>
+        <td style="padding:8px;">${b.customer_name}</td>
+        <td style="padding:8px;">${b.customer_phone || '-'}</td>
+        <td style="padding:8px;text-align:center;">${formatThaiDateBE(b.check_in_date)}</td>
+        <td style="padding:8px;text-align:center;">${formatThaiDateBE(b.check_out_date)}</td>
+        <td style="padding:8px;text-align:center;white-space:nowrap;">
+          <button type="button" class="btn-primary btn-reprint-bill" data-id="${b.id}" style="padding:4px 9px;font-size:11.5px;">พิมพ์บิล A5</button>
+          <button type="button" class="btn-secondary btn-reprint-rr3" data-id="${b.id}" style="padding:4px 9px;font-size:11.5px;">ใบ ร.ร. 3</button>
+        </td>
+      </tr>
+    `).join('');
+
+  tbody.querySelectorAll('.btn-reprint-bill').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.id);
+      const res = await window.wnApi.lockAndPrintBill(id);
+      if (res && res.success && (res.bills || res.bill)) {
+        printBillA5Landscape(res.bills || res.bill, systemInfo.settings);
+        loadDocList();
+      }
+    });
+  });
+
+
+    tbody.querySelectorAll('.btn-reprint-rr3').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.dataset.id);
+        const res = await window.wnApi.lockAndPrintBill(id);
+        if (res && res.success && res.bill) {
+          printRegistrationRr3Single(res.bill, systemInfo.settings);
+          loadDocList();
+        }
+      });
+    });
+  }
+
+  document.getElementById('btn-load-docs').addEventListener('click', loadDocList);
+  document.getElementById('btn-print-rr3-all').addEventListener('click', async () => {
+    const startDate = document.getElementById('doc-start').value;
+    const endDate = document.getElementById('doc-end').value;
+    const rows = await window.wnApi.getRr3List({ startDate, endDate });
+    printRr3SummaryTableA4(rows, startDate, endDate, systemInfo.settings);
+  });
+
+  await loadDocList();
+}
+
+// 4. หน้ารายงานการเงิน & สรุปรายได้แยกห้อง (เฉพาะ CEO และ SYSADMIN เท่านั้น)
+async function renderCeoReportTab(area) {
+  if (currentUser && currentUser.role === 'STAFF') {
+    area.innerHTML = `<div style="padding:20px;color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงรายงานการเงิน (สำหรับผู้บริหารเท่านั้น)</div>`;
+    return;
+  }
+
+  const todayStr = getHotelBusinessDateIso();
+  area.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+      <h2>รายงานสรุปรายได้แยกห้อง & ภาพรวมการเงิน</h2>
       <div style="display:flex;align-items:center;gap:8px;background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;">
-        <label style="font-size:12px;font-weight:600;">ตั้งแต่:</label><input type="date" id="rep-start" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
-        <label style="font-size:12px;font-weight:600;">ถึง:</label><input type="date" id="rep-end" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
-        <button type="button" id="btn-load-report" class="btn-primary" style="padding:6px 14px;">ดูรายงาน</button>
-        <button type="button" id="btn-print-rr3-table" class="btn-secondary" style="padding:6px 14px;">พิมพ์สมุด ร.ร. 3 (A4 แนวนอน)</button>
+        <label style="font-size:12px;font-weight:600;">ตั้งแต่วันทำการ:</label>
+        <input type="date" id="rep-start" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
+        <label style="font-size:12px;font-weight:600;">ถึงวันทำการ:</label>
+        <input type="date" id="rep-end" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
+        <button type="button" id="btn-load-report" class="btn-primary" style="padding:6px 14px;">ดูสรุปรายได้</button>
       </div>
     </div>
     <div id="ceo-report-body"></div>
@@ -559,7 +733,7 @@ async function renderCeoReportTab(area) {
         <div class="card-box" style="border-left:5px solid var(--primary);"><div style="font-size:13px;color:#64748b;">รายได้สุทธิรวมทั้งหมด (${summary.total_bills} รายการ)</div><div style="font-size:24px;font-weight:800;color:var(--primary-dark);margin-top:4px;">${Number(summary.total_revenue).toLocaleString()} บาท</div></div>
       </div>
       <div class="card-box">
-        <div class="section-heading">สรุปรายได้แยกตามห้องพัก (${startDate} ถึง ${endDate})</div>
+        <div class="section-heading">สรุปรายได้แยกตามห้องพัก (${formatThaiDateBE(startDate)} ถึง ${formatThaiDateBE(endDate)})</div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;"><th style="padding:8px;text-align:left;">ห้องพัก</th><th style="padding:8px;text-align:left;">โซน</th><th style="padding:8px;text-align:center;">จำนวนครั้งที่เข้าพัก</th><th style="padding:8px;text-align:right;">ยอดรายได้รวม</th></tr></thead>
           <tbody>${roomRows}</tbody>
@@ -569,11 +743,5 @@ async function renderCeoReportTab(area) {
   }
 
   document.getElementById('btn-load-report').addEventListener('click', loadReportData);
-  document.getElementById('btn-print-rr3-table').addEventListener('click', async () => {
-    const startDate = document.getElementById('rep-start').value;
-    const endDate = document.getElementById('rep-end').value;
-    const rows = await window.wnApi.getRr3List({ startDate, endDate });
-    printRr3SummaryTableA4(rows, startDate, endDate, systemInfo.settings);
-  });
   await loadReportData();
 }
