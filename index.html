@@ -30,7 +30,7 @@
   </style>
 </head>
 <body>
-  <!-- 0. หน้าต้อนรับ (Splash Screen แบรนด์ Wn-Stay App — รองรับมือถือทุกขนาดจอ) -->
+  <!-- 0. หน้าต้อนรับ (Splash Screen แบรนด์ Wn-Stay App) -->
   <div id="splash-screen" class="login-wrapper" style="display:flex;align-items:center;justify-content:center;min-height:100dvh;width:100%;padding:16px;box-sizing:border-box;overflow-y:auto;background:linear-gradient(135deg, #064e3b 0%, #0f766e 100%);">
     <div class="login-card" style="text-align:center;width:100%;max-width:420px;padding:22px 20px;margin:auto;">
       <img src="wn-logo.png" onerror="this.onerror=null;this.src='../Wn-icon.ico';" alt="Wn-Stay Logo" style="width:86px;height:86px;object-fit:contain;margin:0 auto 10px auto;display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.18));" />
@@ -56,7 +56,7 @@
     </div>
   </div>
 
-  <!-- 1. หน้าเข้าสู่ระบบ (Resort Login — พอดีจอมือถือ ไม่ล้นขอบ) -->
+  <!-- 1. หน้าเข้าสู่ระบบ (Resort Login) -->
   <div id="login-screen" class="login-wrapper hidden" style="display:none;align-items:center;justify-content:center;min-height:100dvh;width:100%;padding:16px;box-sizing:border-box;overflow-y:auto;">
     <div class="login-card" style="width:100%;max-width:400px;padding:20px;margin:auto;">
       <div class="login-header" style="margin-bottom:12px;">
@@ -96,17 +96,17 @@
           <div class="brand-sub">Enterprise Core & Modular Edition</div>
         </div>
       </div>
- <!-- ================= เลือกสไตล์หน้าจอทำงาน ================= -->	  
-<div style="display:flex;align-items:center;gap:6px;background:rgba(0,0,0,0.18);padding:4px 10px;border-radius:16px;">
-  <span style="font-size:12px;">สไตล์:</span>
-<select id="ui-style-selector" style="background:transparent;color:inherit;border:none;font-size:12px;font-weight:700;cursor:pointer;outline:none;">
-  <option value="style.css" style="color:#1e293b;">1. มาตรฐาน (Default)</option>
-</select>
 
-</div>
+      <!-- เลือกสไตล์หน้าจอทำงาน -->
+      <div style="display:flex;align-items:center;gap:6px;background:rgba(0,0,0,0.18);padding:4px 10px;border-radius:16px;">
+        <span style="font-size:12px;">สไตล์:</span>
+        <select id="ui-style-selector" style="background:transparent;color:inherit;border:none;font-size:12px;font-weight:700;cursor:pointer;outline:none;">
+          <option value="style.css" style="color:#1e293b;">1. มาตรฐาน (Default)</option>
+        </select>
+      </div>
 
       <div class="top-controls">
-        <div class="theme-picker" id="theme-picker-box" title="เปลี่ยนธีมสีโปรแกรม (SysAdmin)">
+        <div class="theme-picker" id="theme-picker-box" title="เปลี่ยนธีมสีโปรแกรม">
           <span class="theme-label">เปลี่ยนธีมสี:</span>
           <button class="swatch swatch-emerald active" data-theme-val="emerald" title="เขียวมรกต"></button>
           <button class="swatch swatch-navy" data-theme-val="navy" title="น้ำเงินกรมท่า"></button>
@@ -127,9 +127,9 @@
     <!-- 2. พื้นที่ตรงกลาง -->
     <div class="middle-container">
 
-      <!-- เมนูหลักด้านซ้าย -->
+      <!-- เมนูหลักด้านซ้าย (แยกหมวดชัดเจนตามสิทธิ์การใช้งาน) -->
       <aside class="sidebar">
-        <!-- กลุ่ม 1: งานหน้าเคาน์เตอร์ -->
+        <!-- หมวด 1: งานหน้าเคาน์เตอร์ -->
         <div class="acc-group">
           <button class="acc-header" data-target="acc-frontdesk">
             <span>งานหน้าเคาน์เตอร์ (Front Desk)</span>
@@ -148,34 +148,57 @@
           </div>
         </div>
 
-        <!-- กลุ่ม 2: สรุปยอด รายงาน และบัญชี -->
+        <!-- หมวด 2: รอบปฏิบัติงาน (Shift) -->
         <div class="acc-group">
-          <button class="acc-header" data-target="acc-reports">
-            <span>สรุปยอด บัญชี & รายงาน</span>
+          <button class="acc-header" data-target="acc-shifts">
+            <span>รอบปฏิบัติงาน (Shift)</span>
             <span class="acc-arrow">▾</span>
           </button>
-          <div id="acc-reports" class="acc-body open">
-            <!-- เฉพาะพนักงาน (STAFF) เท่านั้นที่เห็น: ดูได้เฉพาะกะปัจจุบันของตัวเอง+เพื่อนร่วมกะ ห้ามดูย้อนหลัง -->
-            <button class="menu-item role-staff-only" data-tab-id="tab-shift" data-tab-title="สรุปยอดส่งกะปัจจุบัน">
-              สรุปยอดส่งกะปัจจุบัน
+          <div id="acc-shifts" class="acc-body open">
+            <!-- STAFF: เข้าได้เฉพาะสรุปยอดส่งรอบปัจจุบันของตัวเอง -->
+            <button class="menu-item role-staff-only" data-tab-id="tab-shift" data-tab-title="สรุปยอดส่งรอบปัจจุบัน">
+              สรุปยอดส่งรอบปัจจุบัน & ปิดรอบ
             </button>
-
-            <!-- เฉพาะ CEO และ SYSADMIN เท่านั้นที่เห็น: ดูย้อนหลังทุกวัน แยกกะเช้า-บ่าย และประวัติสลับคน -->
-            <button class="menu-item role-ceo-admin" data-tab-id="tab-shift-history" data-tab-title="รายงานกะเช้า-บ่าย">
-              รายงานสรุปกะเช้า - กะบ่าย
-            </button>
-
-            <button class="menu-item role-ceo-admin" data-tab-id="tab-ceo-report" data-tab-title="รายงานรายได้ & ร.ร.3">
-              รายงานรายได้ & ทะเบียน ร.ร. 3
-            </button>
-            <button class="menu-item role-ceo-admin addon-accounting-menu hidden" data-tab-id="tab-accounting" data-tab-title="บัญชีรายรับ-จ่าย & งบ P&L">
-              บัญชีรายรับ-จ่าย & งบกำไรขาดทุน
+            <!-- CEO และ SYSADMIN: ดูรายงานสรุปยอดรอบปฏิบัติงานย้อนหลัง เช้า / บ่าย-ดึก ได้ทั้งหมด -->
+            <button class="menu-item role-ceo-admin" data-tab-id="tab-shift-history" data-tab-title="รายงานสรุปยอดรอบปฏิบัติงาน">
+              รายงานสรุปยอดรอบปฏิบัติงาน
             </button>
           </div>
         </div>
 
+        <!-- หมวด 3: เอกสาร & ทะเบียนผู้พัก (STAFF, CEO, SYSADMIN ใช้พิมพ์เอกสารได้) -->
+        <div class="acc-group">
+          <button class="acc-header" data-target="acc-documents">
+            <span>เอกสาร & ทะเบียนผู้พัก</span>
+            <span class="acc-arrow">▾</span>
+          </button>
+          <div id="acc-documents" class="acc-body open">
+            <button class="menu-item" data-tab-id="tab-documents-rr3" data-tab-title="ระเบียนบิล & ร.ร. 3 / ร.ร. 4">
+              ระเบียนบิล & ทะเบียน ร.ร. 3 / ร.ร. 4
+            </button>
+            <button class="menu-item role-ceo-admin hidden" data-tab-id="tab-custom-bills" data-tab-title="ออกบิลแยก (นอกระบบบัญชี)">
+              🧾 ออกบิลแยก (นอกระบบบัญชี)
+            </button>
+          </div>
+        </div>
 
-        <!-- กลุ่ม 3: ตั้งค่าระบบ และตัวเสริม -->
+        <!-- หมวด 4: รายงานการเงิน & บัญชี (เฉพาะ CEO และ SYSADMIN เท่านั้น STAFF มองไม่เห็น) -->
+        <div class="acc-group role-ceo-admin">
+          <button class="acc-header" data-target="acc-finance">
+            <span>รายงานการเงิน & บัญชี</span>
+            <span class="acc-arrow">▾</span>
+          </button>
+          <div id="acc-finance" class="acc-body open">
+            <button class="menu-item role-ceo-admin" data-tab-id="tab-ceo-report" data-tab-title="สรุปรายได้แยกห้อง">
+              สรุปรายได้แยกห้อง & ภาพรวม
+            </button>
+            <button class="menu-item role-ceo-admin addon-accounting-menu hidden" data-tab-id="tab-accounting" data-tab-title="รายรับ-รายจ่าย & งบ P&L">
+              รายรับ-จ่าย (Cashflow) & งบ P&L
+            </button>
+          </div>
+        </div>
+
+        <!-- หมวด 5: ตั้งค่าระบบ และตัวเสริม -->
         <div class="acc-group role-ceo-admin">
           <button class="acc-header" data-target="acc-settings">
             <span>ตั้งค่าระบบ & ตัวเสริม</span>
@@ -216,7 +239,7 @@
         <span class="sep">|</span>
         <span id="status-user">ผู้ใช้งาน: -</span>
         <span class="sep">|</span>
-        <span id="status-shift">กะที่: -</span>
+        <span id="status-shift">รอบปฏิบัติงานที่: -</span>
       </div>
       <div class="status-right">
         <span id="status-db">DB: -</span>
