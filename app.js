@@ -382,7 +382,7 @@ async function renderTabContent(tabId) {
   if (tabId === 'tab-backup') return renderBackupTab(area);
 }
 
-// ================= 1. หน้าผังห้องพักวันนี้ (กระชับเห็นครบในจอเดียว + แผงงานด่วน 5 หมวดด้านขวา) =================
+// ================= 1. หน้าผังห้องพักวันนี้ (อัปเดตป้ายแจ้งเตือนยอดค้างชำระบนการ์ด) =================
 async function renderRoomGridTab(area) {
   const rooms = await window.wnApi.getAllRooms();
   const statusMap = { AVAILABLE: 'ว่าง', OCCUPIED: 'มีผู้พัก', RESERVED: 'จองแล้ว', CLEANING: 'ทำความสะอาด' };
@@ -401,11 +401,15 @@ async function renderRoomGridTab(area) {
 
   rooms.forEach(r => {
     const tStat = getRoomTimeStatus(r);
+    const totalAmt = Number(r.active_grand_total || 0);
+    const paidAmt = Number(r.active_paid_amount || 0);
+    const unpaidAmt = totalAmt - paidAmt;
+
     if (r.status === 'OCCUPIED' && (tStat.state === 'OVERDUE' || tStat.state === 'SOON')) {
       urgentCheckoutList.push({ room: r, tStat });
     }
-    if ((r.status === 'OCCUPIED' || r.status === 'RESERVED') && Number(r.active_grand_total || 0) > Number(r.active_paid_amount || 0)) {
-      unpaidRoomsList.push({ room: r, debt: Number(r.active_grand_total) - Number(r.active_paid_amount || 0) });
+    if ((r.status === 'OCCUPIED' || r.status === 'RESERVED') && unpaidAmt > 0) {
+      unpaidRoomsList.push({ room: r, debt: unpaidAmt });
     }
     if (r.status === 'RESERVED' && (!r.active_check_in || r.active_check_in <= todayIso)) {
       checkinTodayList.push(r);
@@ -471,6 +475,13 @@ async function renderRoomGridTab(area) {
         alertBannerHtml = `<div class="alert-banner-soon" style="font-size:10px;padding:2px 4px;margin-top:4px;">ออกใน ${tStat.remainMins} น.</div>`;
       }
 
+      const totalAmount = Number(r.active_grand_total || 0);
+      const paidAmount = Number(r.active_paid_amount || 0);
+      const unpaidAmount = totalAmount - paidAmount;
+      const unpaidBadgeHtml = ((r.status === 'OCCUPIED' || r.status === 'RESERVED') && unpaidAmount > 0)
+        ? `<div class="badge-unpaid-room">ค้างชำระ ${unpaidAmount.toLocaleString()}฿</div>`
+        : '';
+
       const modeTag = r.active_stay_mode === 'SHORT_TIME' ? '<span style="background:#dbeafe;color:#1e40af;padding:0 4px;border-radius:3px;font-size:9.5px;">ชั่วคราว</span>' : '';
       let guestHtml = '';
       if ((r.status === 'OCCUPIED' || r.status === 'RESERVED') && r.active_customer_name) {
@@ -491,6 +502,7 @@ async function renderRoomGridTab(area) {
           </div>
           <div class="room-type" style="font-size:10.5px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.room_type}</div>
           <span class="status-badge" style="font-size:10px;padding:1px 6px;">${statusMap[r.status] || r.status}</span>
+          ${unpaidBadgeHtml}
           ${guestHtml}
           ${alertBannerHtml}
         </div>
@@ -559,9 +571,9 @@ async function renderRoomGridTab(area) {
       </div>
     </div>
   `;
-// แก้ไขความกว้างงานด่วน (185px) หน้าผังห้องพัก ขววมือ
+
   area.innerHTML = `
-    <div style="display:grid;grid-template-columns:minmax(0, 1fr) 185px;gap:14px;align-items:start;">  
+    <div style="display:grid;grid-template-columns:minmax(0, 1fr) 185px;gap:14px;align-items:start;">
       <div>${leftGridHtml}</div>
       <div>${rightPanelHtml}</div>
     </div>
@@ -584,6 +596,10 @@ async function handleRoomCardClick(roomId) {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
 
+  const totalAmount = Number(room.active_grand_total || 0);
+  const paidAmount = Number(room.active_paid_amount || 0);
+  const unpaidAmount = Math.max(0, totalAmount - paidAmount);
+
   let alertNotice = '';
   if (tStat.state === 'OVERDUE') {
     alertNotice = `<div style="background:#fee2e2;color:#991b1b;padding:10px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:12px;border:1px solid #fca5a5;">แจ้งเตือน: เลยกำหนดเช็กเอาต์มาแล้ว ${tStat.overMins} นาที กรุณาโทรสอบถามลูกค้าว่าจะพักต่อหรือเช็กเอาต์</div>`;
@@ -591,14 +607,31 @@ async function handleRoomCardClick(roomId) {
     alertNotice = `<div style="background:#fef3c7;color:#92400e;padding:10px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:12px;border:1px solid #fcd34d;">แจ้งเตือนล่วงหน้า: ใกล้หมดเวลาอีก ${tStat.remainMins} นาที (กำหนดออก ${tStat.targetStr})</div>`;
   }
 
+  const unpaidSectionHtml = (room.active_bill_id && unpaidAmount > 0) ? `
+    <div id="unpaidSection" style="background:#fef2f2;border:1.5px solid #fca5a5;padding:10px;border-radius:8px;margin-bottom:8px;">
+      <div id="modal-unpaid-label" style="font-size:13px;font-weight:800;color:#b91c1c;margin-bottom:6px;">
+        ค้างชำระ: ${unpaidAmount.toLocaleString()} บาท
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input type="number" id="modal-unpaid-input" value="${unpaidAmount}" min="1" step="0.01" style="flex:1;min-width:110px;padding:6px 8px;border:1px solid #f87171;border-radius:5px;font-weight:700;text-align:right;background:#fff;" />
+        <select id="modal-unpaid-method" style="padding:6px 8px;border:1px solid #f87171;border-radius:5px;font-size:12.5px;background:#fff;">
+          <option value="CASH">เงินสด</option>
+          <option value="TRANSFER">เงินโอน</option>
+        </select>
+        <button type="button" class="btn-primary" id="modal-btn-pay-unpaid" style="background:#dc2626;border-color:#dc2626;font-size:12.5px;padding:7px 12px;">
+          รับชำระยอดค้าง
+        </button>
+      </div>
+    </div>
+  ` : `<div id="unpaidSection" class="hidden"></div>`;
+
   let actionButtonsHtml = '';
   if (room.status === 'RESERVED' && room.active_bill_id) {
     const todayIsoModal = new Date().toISOString().slice(0, 10);
-    const remainDue = Math.max(0, Number(room.active_grand_total || 0) - Number(room.active_paid_amount || 0));
     actionButtonsHtml = `
       <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:10px;border-radius:8px;margin-bottom:4px;">
         <div style="font-size:12.5px;color:#166534;margin-bottom:6px;">
-          <b>ยอดค้างชำระวันเข้าพัก:</b> ${remainDue.toLocaleString()} บาท
+          <b>ยอดค้างชำระวันเข้าพัก:</b> ${unpaidAmount.toLocaleString()} บาท
         </div>
         <div style="display:flex;gap:6px;margin-bottom:8px;">
           <select id="modal-checkin-method" style="padding:6px 8px;border:1px solid #86efac;border-radius:5px;font-size:12.5px;">
@@ -697,12 +730,13 @@ async function handleRoomCardClick(roomId) {
       </div>
       ${alertNotice}
       ${room.active_customer_name ? `
-        <div style="background:#f8fafc;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.6;margin-bottom:12px;border:1px solid #e2e8f0;">
+        <div id="modal-bill-summary" style="background:#f8fafc;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.6;margin-bottom:12px;border:1px solid #e2e8f0;">
           <div><b>ชื่อผู้เข้าพัก:</b> ${room.active_customer_name} | <b>โทร:</b> ${room.active_customer_phone || '-'}</div>
           <div><b>รูปแบบ:</b> ${room.active_stay_mode === 'SHORT_TIME' ? 'พักชั่วคราว' : 'พักค้างคืน'} | <b>ออก:</b> ${room.active_expected_checkout_at || room.active_check_out}</div>
-          <div><b>ยอดรวมบิล:</b> ${Number(room.active_grand_total || 0).toLocaleString()} บาท (ชำระแล้ว ${Number(room.active_paid_amount || 0).toLocaleString()} บาท)</div>
+          <div id="modal-bill-amounts"><b>ยอดรวมบิล:</b> ${totalAmount.toLocaleString()} บาท (ชำระแล้ว ${paidAmount.toLocaleString()} บาท)</div>
         </div>
       ` : `<p style="font-size:13px;color:#64748b;margin-bottom:14px;">สถานะปัจจุบัน: รอแม่บ้านทำความสะอาด</p>`}
+      ${unpaidSectionHtml}
       <div style="display:flex;flex-direction:column;gap:8px;">${actionButtonsHtml}</div>
     </div>
   `;
@@ -712,6 +746,70 @@ async function handleRoomCardClick(roomId) {
   backdrop.querySelector('#modal-close-x').addEventListener('click', closeModal);
 
   const shiftIdToUse = currentShift ? (currentShift.local_id || currentShift.id) : 1;
+
+  // กดรับชำระยอดค้างชำระ
+  const btnPayUnpaid = backdrop.querySelector('#modal-btn-pay-unpaid');
+  if (btnPayUnpaid) {
+    btnPayUnpaid.addEventListener('click', async () => {
+      const amtInput = backdrop.querySelector('#modal-unpaid-input');
+      const methodSelect = backdrop.querySelector('#modal-unpaid-method');
+      const payAmt = parseFloat(amtInput?.value) || 0;
+      const payMethod = methodSelect?.value || 'CASH';
+
+      if (payAmt <= 0) return alert('กรุณาระบุจำนวนเงินที่รับชำระ');
+      if (payAmt > unpaidAmount + 0.001) {
+        return alert(`จำนวนเงินเกินยอดค้างชำระ (${unpaidAmount.toLocaleString()} บาท)`);
+      }
+
+      btnPayUnpaid.disabled = true;
+      try {
+        const res = await window.wnApi.payRemainingBalance({
+          billId: room.active_bill_id,
+          roomId: room.id,
+          room_code: room.room_code,
+          amount: payAmt,
+          paymentMethod: payMethod,
+          currentPaidAmount: paidAmount,
+          totalAmount,
+          shiftId: shiftIdToUse,
+          staffId: currentUser?.id,
+          staffName: currentUser?.full_name || 'เจ้าหน้าที่'
+        });
+        if (!res || !res.success) {
+          alert(res?.message || 'ไม่สามารถบันทึกการรับชำระได้');
+          btnPayUnpaid.disabled = false;
+          return;
+        }
+
+        const nextPaid = Number(res.paid_amount ?? (paidAmount + payAmt));
+        const nextRemain = Math.max(0, totalAmount - nextPaid);
+
+        const amountsEl = backdrop.querySelector('#modal-bill-amounts');
+        if (amountsEl) {
+          amountsEl.innerHTML = `<b>ยอดรวมบิล:</b> ${totalAmount.toLocaleString()} บาท (ชำระแล้ว ${nextPaid.toLocaleString()} บาท)`;
+        }
+
+        const unpaidSec = backdrop.querySelector('#unpaidSection');
+        if (nextRemain <= 0 && unpaidSec) {
+          unpaidSec.classList.add('hidden');
+        } else if (unpaidSec) {
+          backdrop.querySelector('#modal-unpaid-label').textContent = `ค้างชำระ: ${nextRemain.toLocaleString()} บาท`;
+          amtInput.value = nextRemain;
+        }
+
+        alert(`รับชำระยอดค้าง ${payAmt.toLocaleString()} บาท เรียบร้อยแล้ว`);
+        if (activeTabId === 'tab-rooms') {
+          await renderRoomGridTab(document.getElementById('tab-content-area'));
+        }
+        closeModal();
+        handleRoomCardClick(room.id);
+      } catch (err) {
+        alert(`เกิดข้อผิดพลาด: ${err.message || err}`);
+        btnPayUnpaid.disabled = false;
+      }
+    });
+  }
+
   const chkModalBackdate = backdrop.querySelector('#modal-chk-backdate-checkin');
   const boxModalBackdate = backdrop.querySelector('#modal-box-backdate-checkin');
   if (chkModalBackdate && boxModalBackdate) {

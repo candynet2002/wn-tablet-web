@@ -121,7 +121,7 @@
           <input type="text" id="wb-inp-resort" placeholder="เช่น RESORT_01" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" />
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" id="wb-btn-close" style="padding:8px 14px;border:none;border:none;border-radius:8px;background:#e2e8f0;font-weight:700;cursor:pointer;">ปิด</button>
+          <button type="button" id="wb-btn-close" style="padding:8px 14px;border:none;border-radius:8px;background:#e2e8f0;font-weight:700;cursor:pointer;">ปิด</button>
           <button type="button" id="wb-btn-save" style="padding:8px 18px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">💾 บันทึกการเชื่อมต่อ</button>
         </div>
       </div>
@@ -296,6 +296,7 @@
           is_active: 1,
           status: (r.status || 'AVAILABLE').trim(),
           active_bill_id: b ? (b.local_id || b.id || 1) : null,
+          active_doc_number: b ? (b.doc_number || '') : '',
           active_customer_name: b ? (b.customer_name || '') : '',
           active_customer_phone: b ? (b.customer_phone || '') : '',
           active_check_in: b ? (b.checkin_date || '') : '',
@@ -319,6 +320,80 @@
       if (roomCode && payload.status) await patchRoomCloud(roomCode, payload.status);
       return { success: true };
     },
+
+    // รับชำระยอดค้างชำระ: ส่งคิวเข้าเครื่องแม่ (Hybrid) + อัปเดตยอดชั่วคราวบน Cloud ทันที
+    payRemainingBalance: async (payload = {}) => {
+      const cfg = getSbCfg();
+      if (!cfg.url || !cfg.key || !cfg.resortId) {
+        throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase Cloud');
+      }
+
+      const amount = Number(payload.amount || 0);
+      if (isNaN(amount) || amount <= 0) {
+        return { success: false, message: 'จำนวนเงินที่รับชำระต้องมากกว่า 0' };
+      }
+
+      const paymentMethod = (payload.paymentMethod || payload.payment_method || 'CASH').toUpperCase() === 'TRANSFER' ? 'TRANSFER' : 'CASH';
+      const rooms = await sbGet('rooms?order=room_code.asc');
+      const roomCode = await resolveRoomCode(rooms, payload);
+      const billId = payload.billId ?? payload.bill_id;
+
+      let targetBill = null;
+      if (billId !== undefined && billId !== null) {
+        const byLocal = await sbGet(`bookings_bills?local_id=eq.${encodeURIComponent(billId)}&limit=1`);
+        targetBill = byLocal[0] || null;
+        if (!targetBill) {
+          const byId = await sbGet(`bookings_bills?id=eq.${encodeURIComponent(billId)}&limit=1`);
+          targetBill = byId[0] || null;
+        }
+      }
+      if (!targetBill && roomCode) {
+        const byRoom = await sbGet(`bookings_bills?room_code=eq.${encodeURIComponent(roomCode)}&status=eq.ACTIVE&order=local_id.desc&limit=1`);
+        targetBill = byRoom[0] || null;
+      }
+
+      const curPaid = Number(targetBill?.paid_amount ?? payload.currentPaidAmount ?? 0);
+      const newPaidAmount = curPaid + amount;
+      const totalAmount = Number(targetBill?.total_amount ?? payload.totalAmount ?? 0);
+      const staffName = payload.staffName || getActiveStaffName('Tablet');
+
+      // 1. ส่งคำสั่งเข้าคิว tablet_actions ให้เครื่องแม่ (main.js) ลง SQLite และบันทึกบัญชีจริง
+      await queueTabletAction('PAY_REMAINING', {
+        ...payload,
+        room_code: roomCode || targetBill?.room_code || '',
+        bill_id: targetBill?.local_id ?? billId ?? null,
+        amount,
+        payment_method: paymentMethod,
+        staff_name: staffName
+      }, staffName);
+
+      // 2. อัปเดตยอดชั่วคราวบน Cloud เพื่อให้หน้าจอแท็บเล็ตเปลี่ยนทันทีระหว่างรอเครื่องแม่ซิงก์
+      if (targetBill) {
+        const filterCol = targetBill.local_id !== undefined && targetBill.local_id !== null
+          ? `local_id=eq.${encodeURIComponent(targetBill.local_id)}`
+          : `id=eq.${encodeURIComponent(targetBill.id)}`;
+
+        await fetch(
+          `${cfg.url}/rest/v1/bookings_bills?resort_id=eq.${encodeURIComponent(cfg.resortId)}&${filterCol}`,
+          {
+            method: 'PATCH',
+            headers: sbHeaders(cfg.key),
+            body: JSON.stringify({
+              paid_amount: newPaidAmount,
+              payment_method: paymentMethod,
+              updated_at: new Date().toISOString()
+            })
+          }
+        );
+      }
+
+      return {
+        success: true,
+        paid_amount: newPaidAmount,
+        remaining: Math.max(0, totalAmount - newPaidAmount)
+      };
+    },
+
 
     getAllAddons: async () => [
       { id: 1, name: 'เตียงเสริม (Extra Bed)', price: 150, is_active: 1 },
