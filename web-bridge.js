@@ -840,7 +840,7 @@
     getPendingSyncOutbox: async () => [],
     runSupabaseSyncNow: async () => ({ status: 'success', time: new Date().toLocaleTimeString('th-TH', { hour12: false }) }),
     getSyncConflicts: async () => [],
-    resolveSyncConflict: async () => ({ success: true })
+    resolveSyncConflict: async () => ({ success: true }),
 	    getCeoReport: async ({ startDate, endDate }) => {
       const [bills, rooms] = await Promise.all([
         sbGet('bookings_bills?order=local_id.desc&limit=1000'),
