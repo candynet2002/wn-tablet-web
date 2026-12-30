@@ -478,6 +478,7 @@ async function renderTabContent(tabId) {
 // ================= 1. หน้าผังห้องพักวันนี้ (อัปเดตป้ายแจ้งเตือนยอดค้างชำระบนการ์ด) =================
 async function renderRoomGridTab(area) {
   const rooms = await window.wnApi.getAllRooms();
+  const upcomingBookings = (window.wnApi && window.wnApi.getUpcomingBookings) ? await window.wnApi.getUpcomingBookings() : [];
   const statusMap = { AVAILABLE: 'ว่าง', OCCUPIED: 'มีผู้พัก', RESERVED: 'จองแล้ว', CLEANING: 'ทำความสะอาด' };
   const countAvail = rooms.filter(r => r.status === 'AVAILABLE').length;
   const countOcc = rooms.filter(r => r.status === 'OCCUPIED').length;
@@ -626,13 +627,19 @@ async function renderRoomGridTab(area) {
         <span style="color:#dc2626;font-weight:800;">ค้าง ${debt.toLocaleString()}฿</span>
       </div>`).join('');
 
-  const checkinTodayHtml = checkinTodayList.length === 0
-    ? '<div style="font-size:11.5px;color:#94a3b8;">ไม่มีรายการจองเข้าวันนี้</div>'
-    : checkinTodayList.map(r => `<div onclick="handleRoomCardClick(${r.id})" style="padding:6px 8px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:6px;margin-bottom:5px;cursor:pointer;font-size:11.5px;display:flex;justify-content:space-between;">
-        <b>ห้อง ${r.room_code} • ${r.active_customer_name || '-'}</b>
-        <span style="color:#0284c7;font-weight:700;">รอเช็กอิน</span>
-      </div>`).join('');
-
+  const checkinTodayHtml = upcomingBookings.length === 0
+    ? '<div style="font-size:11.5px;color:#94a3b8;">ไม่มีรายการจองล่วงหน้า</div>'
+    : upcomingBookings.map(b => {
+        const isToday = (b.check_in_date || '').slice(0, 10) <= todayIso;
+        const dateTag = isToday
+          ? '<span style="color:#0284c7;font-weight:700;">วันนี้</span>'
+          : `<span style="color:#7c3aed;font-weight:700;">${formatThaiDateBE(b.check_in_date)}</span>`;
+        return `<div onclick="handleRoomCardClick(${b.room_id})" style="padding:6px 8px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:6px;margin-bottom:5px;cursor:pointer;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;">
+          <span><b>ห้อง ${b.room_code}</b> • ${b.customer_name || '-'}</span>
+          ${dateTag}
+        </div>`;
+      }).join('');
+	  
   const preparedBillsHtml = preparedBillsList.length === 0
     ? '<div style="font-size:11.5px;color:#94a3b8;">ยังไม่มีรายการออกเลขบิล</div>'
     : preparedBillsList.map(r => `<div onclick="handleRoomCardClick(${r.id})" style="padding:5px 8px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;">
@@ -651,7 +658,7 @@ async function renderRoomGridTab(area) {
         ${unpaidHtml}
       </div>
       <div class="card-box" style="padding:10px;">
-        <div style="font-size:12.5px;font-weight:800;color:#0369a1;border-bottom:1px solid #e0f2fe;padding-bottom:4px;margin-bottom:6px;">📅 จองเช็กอินวันนี้ (${checkinTodayList.length})</div>
+        <div style="font-size:12.5px;font-weight:800;color:#0369a1;border-bottom:1px solid #e0f2fe;padding-bottom:4px;margin-bottom:6px;">📅 คิวจองล่วงหน้า (${upcomingBookings.length})</div>
         ${checkinTodayHtml}
       </div>
       <div class="card-box" style="padding:10px;">
@@ -817,6 +824,8 @@ async function handleRoomCardClick(roomId) {
     `;
   } else if (room.status === 'CLEANING') {
     actionButtonsHtml = `<button class="btn-primary" id="modal-btn-cleaned">ทำความสะอาดเสร็จแล้ว (เปลี่ยนเป็นห้องว่าง)</button>`;
+  } else if (!room.active_bill_id && (room.status === 'OCCUPIED' || room.status === 'RESERVED')) {
+    actionButtonsHtml = `<button class="btn-danger" id="modal-btn-cleaned">🔄 รีเซ็ตสถานะห้องค้างกลับเป็น "ห้องว่าง"</button>`;
   }
 
   backdrop.innerHTML = `

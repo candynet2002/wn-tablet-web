@@ -277,13 +277,22 @@
     },
 
     getAllRooms: async () => {
+      const todayBiz = hotelBusinessDateIso();
       const [rooms, bills] = await Promise.all([
         sbGet('rooms?order=room_code.asc'),
         sbGet('bookings_bills?status=eq.ACTIVE&order=local_id.desc')
       ]);
       return rooms.map((r, idx) => {
-        const b = bills.find(x => x.room_code === r.room_code);
+        const roomBills = bills.filter(x => x.room_code === r.room_code && (x.checkin_date || '').slice(0, 10) <= todayBiz);
+        const b = roomBills.find(x => !(x.doc_number || '').startsWith('WB-')) || roomBills[0] || null;
         const rid = r.id || idx + 1;
+        const docType = b ? ((b.doc_number || '').startsWith('WB-') ? 'BOOKING' : 'RECEIPT') : null;
+
+        let displayStatus = (r.status || 'AVAILABLE').trim();
+        if (!b && (displayStatus === 'OCCUPIED' || displayStatus === 'RESERVED')) {
+          displayStatus = 'AVAILABLE';
+        }
+
         return {
           id: rid,
           room_id: rid,
@@ -294,9 +303,10 @@
           price_weekend: Number(r.base_price || 450),
           price_short_time: 250,
           is_active: 1,
-          status: (r.status || 'AVAILABLE').trim(),
+          status: displayStatus,
           active_bill_id: b ? (b.local_id || b.id || 1) : null,
           active_doc_number: b ? (b.doc_number || '') : '',
+          active_doc_type: docType,
           active_customer_name: b ? (b.customer_name || '') : '',
           active_customer_phone: b ? (b.customer_phone || '') : '',
           active_check_in: b ? (b.checkin_date || '') : '',
@@ -309,6 +319,7 @@
         };
       });
     },
+
     getUpcomingBookings: async () => {
       const bills = await sbGet('bookings_bills?status=eq.ACTIVE&order=checkin_date.asc');
       return bills
