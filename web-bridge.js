@@ -309,6 +309,19 @@
         };
       });
     },
+    getUpcomingBookings: async () => {
+      const bills = await sbGet('bookings_bills?status=eq.ACTIVE&order=checkin_date.asc');
+      return bills
+        .filter(b => (b.doc_number || '').startsWith('WB-'))
+        .map(b => ({
+          ...b,
+          id: b.local_id || b.id,
+          check_in_date: b.checkin_date || '',
+          check_out_date: b.checkout_date || '',
+          grand_total: Number(b.total_amount || 0),
+          paid_amount: Number(b.paid_amount || 0)
+        }));
+    },
 
     saveRoom: async () => ({ success: true }),
     deleteRoom: async () => ({ success: true }),
