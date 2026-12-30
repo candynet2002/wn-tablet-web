@@ -301,8 +301,8 @@
           active_customer_phone: b ? (b.customer_phone || '') : '',
           active_check_in: b ? (b.checkin_date || '') : '',
           active_check_out: b ? (b.checkout_date || '') : '',
-          active_expected_checkout_at: b ? `${b.checkout_date || ''} 12:00:00` : null,
-          active_stay_mode: 'OVERNIGHT',
+          active_expected_checkout_at: b ? (b.expected_checkout_at || `${b.checkout_date || ''} 12:00:00`) : null,
+          active_stay_mode: b ? (b.stay_mode || 'OVERNIGHT') : 'OVERNIGHT',
           active_grand_total: b ? Number(b.total_amount || 0) : 0,
           active_paid_amount: b ? Number(b.paid_amount || 0) : 0,
           active_key_deposit: b ? Number(b.deposit_amount || 0) : 0
@@ -697,47 +697,6 @@
       };
     },
 
-    getCeoReport: async ({ startDate, endDate }) => {
-      const [bills, rooms] = await Promise.all([
-        sbGet('bookings_bills?order=local_id.desc&limit=500'),
-        sbGet('rooms?order=room_code.asc')
-      ]);
-
-      const filtered = bills.filter(b => {
-        if (b.status === 'CANCELLED') return false;
-        const d = (b.checkin_date || '').slice(0, 10);
-        if (startDate && endDate) return d >= startDate && d <= endDate;
-        return true;
-      });
-
-      let totalCash = 0, totalTransfer = 0, totalRevenue = 0;
-      const roomStats = {};
-      rooms.forEach(r => {
-        roomStats[r.room_code] = { room_code: r.room_code, zone: r.zone || '', stay_count: 0, room_revenue: 0 };
-      });
-
-      filtered.forEach(b => {
-        const paid = Number(b.paid_amount || 0);
-        totalRevenue += paid;
-        if (b.payment_method === 'CASH') totalCash += paid;
-        else if (b.payment_method === 'TRANSFER') totalTransfer += paid;
-
-        if (b.room_code) {
-          if (!roomStats[b.room_code]) {
-            roomStats[b.room_code] = { room_code: b.room_code, zone: '', stay_count: 0, room_revenue: 0 };
-          }
-          roomStats[b.room_code].stay_count += 1;
-          roomStats[b.room_code].room_revenue += paid;
-        }
-      });
-
-      const byRoom = Object.values(roomStats).sort((a, b) => b.room_revenue - a.room_revenue);
-      return {
-        summary: { total_cash: totalCash, total_transfer: totalTransfer, total_revenue: totalRevenue, total_bills: filtered.length },
-        byRoom
-      };
-    },
-
     closeShift: async () => ({ success: false, message: 'กรุณากดปิดรอบปฏิบัติงานและนับเงินสดที่เครื่องแม่หน้าเคาน์เตอร์ครับ' }),
     confirmDrawerHandover: async () => ({ success: false, message: 'กรุณายืนยันส่งมอบลิ้นชักที่เครื่องแม่หน้าเคาน์เตอร์ครับ' }),
     backupDatabase: async () => ({ success: false }),
@@ -882,5 +841,173 @@
     runSupabaseSyncNow: async () => ({ status: 'success', time: new Date().toLocaleTimeString('th-TH', { hour12: false }) }),
     getSyncConflicts: async () => [],
     resolveSyncConflict: async () => ({ success: true })
+	    getCeoReport: async ({ startDate, endDate }) => {
+      const [bills, rooms] = await Promise.all([
+        sbGet('bookings_bills?order=local_id.desc&limit=1000'),
+        sbGet('rooms?order=room_code.asc')
+      ]);
+
+      const filtered = bills.filter(b => {
+        if (b.status === 'CANCELLED') return false;
+        const d = (b.checkin_date || '').slice(0, 10);
+        if (startDate && endDate) return d >= startDate && d <= endDate;
+        return true;
+      });
+
+      const discountAndCancelled = bills.filter(b => {
+        const d = (b.checkin_date || '').slice(0, 10);
+        const inRange = (!startDate || !endDate) ? true : (d >= startDate && d <= endDate);
+        return inRange && (Number(b.discount_amount || 0) > 0 || b.status === 'CANCELLED');
+      }).map(b => ({
+        ...b,
+        id: b.local_id || b.id,
+        grand_total: Number(b.total_amount || 0),
+        discount_amount: Number(b.discount_amount || 0)
+      }));
+
+      const unpaidList = bills.filter(b => {
+        const tot = Number(b.total_amount || 0);
+        const paid = Number(b.paid_amount || 0);
+        return b.status === 'ACTIVE' && (tot - paid) > 0;
+      }).map(b => ({
+        ...b,
+        id: b.local_id || b.id,
+        check_in_date: b.checkin_date || '',
+        check_out_date: b.checkout_date || '',
+        grand_total: Number(b.total_amount || 0),
+        paid_amount: Number(b.paid_amount || 0),
+        balance_due: Number(b.total_amount || 0) - Number(b.paid_amount || 0)
+      }));
+
+      let totalCash = 0, totalTransfer = 0, totalRevenue = 0, totalDiscount = 0, soldNights = 0;
+      const roomStats = {};
+      rooms.forEach(r => {
+        roomStats[r.room_code] = { room_code: r.room_code, zone: r.zone || '', stay_count: 0, overnight_count: 0, short_count: 0, room_revenue: 0 };
+      });
+
+      filtered.forEach(b => {
+        const paid = Number(b.paid_amount || 0);
+        const n = Number(b.nights || 1);
+        totalRevenue += paid;
+        totalDiscount += Number(b.discount_amount || 0);
+        soldNights += n;
+        if (b.payment_method === 'CASH') totalCash += paid;
+        else if (b.payment_method === 'TRANSFER') totalTransfer += paid;
+
+        if (b.room_code) {
+          if (!roomStats[b.room_code]) {
+            roomStats[b.room_code] = { room_code: b.room_code, zone: '', stay_count: 0, overnight_count: 0, short_count: 0, room_revenue: 0 };
+          }
+          roomStats[b.room_code].stay_count += 1;
+          if (b.stay_mode === 'SHORT_TIME') roomStats[b.room_code].short_count += 1;
+          else roomStats[b.room_code].overnight_count += 1;
+          roomStats[b.room_code].room_revenue += paid;
+        }
+      });
+
+      const d1 = new Date(`${startDate}T00:00:00`);
+      const d2 = new Date(`${endDate}T00:00:00`);
+      const daysSpan = (!isNaN(d1) && !isNaN(d2)) ? Math.max(1, Math.round((d2 - d1) / 86400000) + 1) : 1;
+      const totalRooms = rooms.length || 1;
+      const occupancyRate = Math.min(100, (soldNights / (totalRooms * daysSpan)) * 100);
+      const adr = soldNights > 0 ? totalRevenue / soldNights : 0;
+      const totalUnpaidSum = unpaidList.reduce((s, u) => s + Number(u.balance_due || 0), 0);
+
+      const byRoom = Object.values(roomStats).sort((a, b) => b.room_revenue - a.room_revenue);
+      return {
+        summary: {
+          total_cash: totalCash,
+          total_transfer: totalTransfer,
+          total_revenue: totalRevenue,
+          total_discount: totalDiscount,
+          sold_room_nights: soldNights,
+          total_bills: filtered.length,
+          cancelled_count: discountAndCancelled.filter(x => x.status === 'CANCELLED').length,
+          total_rooms: totalRooms,
+          days_span: daysSpan,
+          occupancy_rate: occupancyRate,
+          adr,
+          total_unpaid_sum: totalUnpaidSum
+        },
+        byRoom,
+        discountAndCancelled,
+        unpaidList
+      };
+    },
+
+    getCeoAnalytics: async ({ mode = 'MONTHLY', year, month, compareYears = 3 }) => {
+      const targetYear = Number(year || new Date().getFullYear());
+      const targetMonth = Number(month || (new Date().getMonth() + 1));
+      const [rooms, bills, ledger] = await Promise.all([
+        sbGet('rooms?order=room_code.asc'),
+        sbGet('bookings_bills?status=neq.CANCELLED&order=local_id.desc&limit=1000'),
+        sbGet('cashflow_ledger?order=local_id.desc&limit=500')
+      ]);
+
+      let stackedSeries = [];
+      if (mode === 'MONTHLY') {
+        const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+        const ymPrefix = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dayStr = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+          const total = bills
+            .filter(b => (b.checkin_date || '').slice(0, 10) === dayStr)
+            .reduce((s, b) => s + Number(b.paid_amount || 0), 0);
+          stackedSeries.push({ label: String(d), byRoom: {}, total });
+        }
+      } else if (mode === 'YEARLY') {
+        const mNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        for (let m = 1; m <= 12; m++) {
+          const ymPrefix = `${targetYear}-${String(m).padStart(2, '0')}`;
+          const total = bills
+            .filter(b => (b.checkin_date || '').startsWith(ymPrefix))
+            .reduce((s, b) => s + Number(b.paid_amount || 0), 0);
+          stackedSeries.push({ label: mNames[m - 1], byRoom: {}, total });
+        }
+      }
+
+      const yearsCount = Math.min(5, Math.max(2, Number(compareYears || 3)));
+      const yearsList = Array.from({ length: yearsCount }, (_, i) => targetYear - (yearsCount - 1 - i));
+      const yearlyCompare = yearsList.map(y => {
+        const months = Array.from({ length: 12 }, (_, mIdx) => {
+          const ymPrefix = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+          return bills
+            .filter(b => (b.checkin_date || '').startsWith(ymPrefix))
+            .reduce((s, b) => s + Number(b.paid_amount || 0), 0);
+        });
+        return { year: y, yearBE: y + 543, months, yearTotal: months.reduce((s, v) => s + v, 0) };
+      });
+
+      const prefix = mode === 'MONTHLY' ? `${targetYear}-${String(targetMonth).padStart(2, '0')}` : String(targetYear);
+      const addonMap = {};
+      ledger.filter(l => l.ledger_status !== 'VOIDED' && l.direction === 'IN' && (l.account_code === '4103' || l.category === 'EXTRA_FEE' || l.category === 'EXTEND_TIME') && (l.occurred_at || '').startsWith(prefix))
+        .forEach(l => {
+          const name = (l.note || 'บริการเสริมอื่นๆ').trim();
+          if (!addonMap[name]) addonMap[name] = { item_name: name, tx_count: 0, total_amount: 0 };
+          addonMap[name].tx_count += 1;
+          addonMap[name].total_amount += Number(l.amount || 0);
+        });
+
+      return { rooms, stackedSeries, yearlyCompare, addonRows: Object.values(addonMap) };
+    },
+
+    getCustomBills: async () => JSON.parse(localStorage.getItem('wn_custom_bills') || '[]'),
+    saveCustomBill: async (doc) => {
+      const list = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]');
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const docNumber = (doc.doc_number || '').trim() || `WN-${ym}-${String(list.length + 1).padStart(4, '0')}`;
+      const saved = { ...doc, id: doc.id || Date.now(), doc_number: docNumber };
+      const idx = list.findIndex(x => Number(x.id) === Number(saved.id));
+      if (idx >= 0) list[idx] = saved; else list.unshift(saved);
+      localStorage.setItem('wn_custom_bills', JSON.stringify(list));
+      return { success: true, id: saved.id, doc_number: docNumber };
+    },
+    deleteCustomBill: async (id) => {
+      const list = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]').filter(x => Number(x.id) !== Number(id));
+      localStorage.setItem('wn_custom_bills', JSON.stringify(list));
+      return { success: true };
+    },
+
   };
 })();

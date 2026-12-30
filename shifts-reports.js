@@ -19,10 +19,11 @@ function formatTime24Only(dateTimeStr) {
   return str;
 }
 
-// 1. หน้ารายงานสรุปยอดรอบปฏิบัติงาน เช้า - บ่าย/ดึก (เฉพาะ CEO และ SYSADMIN เท่านั้น)
+// 1. หน้ารายงานสรุปยอดรอบปฏิบัติงาน เช้า - บ่าย/ดึก (เฉพาะ MANAGER และ CEO เท่านั้น)
 async function renderShiftHistoryReportTab(area) {
-  if (currentUser && currentUser.role === 'STAFF') {
-    area.innerHTML = `<div style="padding:20px;color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงหน้ารายงานย้อนหลัง (สำหรับผู้บริหารเท่านั้น)</div>`;
+  const role = String((currentUser && currentUser.role) || '').trim().toUpperCase();
+  if (!['MANAGER', 'CEO'].includes(role)) {
+    area.innerHTML = `<div style="padding:20px;color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงหน้ารายงานย้อนหลัง (สำหรับ MANAGER และ CEO เท่านั้น)</div>`;
     return;
   }
 
@@ -271,8 +272,14 @@ async function renderShiftHistoryReportTab(area) {
   await loadShiftReport();
 }
 
-// 2. หน้าสรุปยอดส่งรอบปัจจุบัน & ปุ่มปิดรอบ (STAFF ONLY)
+// 2. หน้าสรุปยอดส่งรอบปัจจุบัน & ปุ่มปิดรอบ (เฉพาะ STAFF, MANAGER และ CEO)
 async function renderStaffShiftTab(area) {
+  const role = String((currentUser && currentUser.role) || '').trim().toUpperCase();
+  if (!['STAFF', 'MANAGER', 'CEO'].includes(role)) {
+    area.innerHTML = `<div style="padding:20px;color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงหน้าสรุปยอดส่งรอบปัจจุบัน (สำหรับ STAFF, MANAGER และ CEO เท่านั้น)</div>`;
+    return;
+  }
+
   const targetShiftId = currentShift ? (currentShift.local_id || currentShift.id) : 0;
   const data = await window.wnApi.getCurrentShiftSummary(targetShiftId);
   const { shift, totals = {}, ledgerTotals, bills = [] } = data || {};
@@ -690,58 +697,3 @@ async function renderDocumentsRr3Tab(area) {
   await loadDocList();
 }
 
-// 4. หน้ารายงานการเงิน & สรุปรายได้แยกห้อง (เฉพาะ CEO และ SYSADMIN เท่านั้น)
-async function renderCeoReportTab(area) {
-  if (currentUser && currentUser.role === 'STAFF') {
-    area.innerHTML = `<div style="padding:20px;color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงรายงานการเงิน (สำหรับผู้บริหารเท่านั้น)</div>`;
-    return;
-  }
-
-  const todayStr = getHotelBusinessDateIso();
-  area.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
-      <h2>รายงานสรุปรายได้แยกห้อง & ภาพรวมการเงิน</h2>
-      <div style="display:flex;align-items:center;gap:8px;background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;">
-        <label style="font-size:12px;font-weight:600;">ตั้งแต่วันทำการ:</label>
-        <input type="date" id="rep-start" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
-        <label style="font-size:12px;font-weight:600;">ถึงวันทำการ:</label>
-        <input type="date" id="rep-end" value="${todayStr}" style="padding:5px;border:1px solid #cbd5e1;border-radius:5px;" />
-        <button type="button" id="btn-load-report" class="btn-primary" style="padding:6px 14px;">ดูสรุปรายได้</button>
-      </div>
-    </div>
-    <div id="ceo-report-body"></div>
-  `;
-
-  async function loadReportData() {
-    const startDate = document.getElementById('rep-start').value;
-    const endDate = document.getElementById('rep-end').value;
-    const data = await window.wnApi.getCeoReport({ startDate, endDate });
-    const { summary, byRoom } = data;
-    let roomRows = byRoom.map(r => `
-      <tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:8px;"><b>ห้อง ${r.room_code}</b></td>
-        <td style="padding:8px;">${r.zone}</td>
-        <td style="padding:8px;text-align:center;">${r.stay_count} ครั้ง</td>
-        <td style="padding:8px;text-align:right;"><b>${Number(r.room_revenue).toLocaleString()} บาท</b></td>
-      </tr>
-    `).join('');
-
-    document.getElementById('ceo-report-body').innerHTML = `
-      <div class="form-grid-3" style="margin-bottom:18px;">
-        <div class="card-box" style="border-left:5px solid #16a34a;"><div style="font-size:13px;color:#64748b;">รายได้เงินสดรวม (Cash)</div><div style="font-size:24px;font-weight:800;color:#166534;margin-top:4px;">${Number(summary.total_cash).toLocaleString()} บาท</div></div>
-        <div class="card-box" style="border-left:5px solid #2563eb;"><div style="font-size:13px;color:#64748b;">รายได้เงินโอนรวม (Transfer)</div><div style="font-size:24px;font-weight:800;color:#1e40af;margin-top:4px;">${Number(summary.total_transfer).toLocaleString()} บาท</div></div>
-        <div class="card-box" style="border-left:5px solid var(--primary);"><div style="font-size:13px;color:#64748b;">รายได้สุทธิรวมทั้งหมด (${summary.total_bills} รายการ)</div><div style="font-size:24px;font-weight:800;color:var(--primary-dark);margin-top:4px;">${Number(summary.total_revenue).toLocaleString()} บาท</div></div>
-      </div>
-      <div class="card-box">
-        <div class="section-heading">สรุปรายได้แยกตามห้องพัก (${formatThaiDateBE(startDate)} ถึง ${formatThaiDateBE(endDate)})</div>
-        <table style="width:100%;border-collapse:collapse;font-size:13px;">
-          <thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;"><th style="padding:8px;text-align:left;">ห้องพัก</th><th style="padding:8px;text-align:left;">โซน</th><th style="padding:8px;text-align:center;">จำนวนครั้งที่เข้าพัก</th><th style="padding:8px;text-align:right;">ยอดรายได้รวม</th></tr></thead>
-          <tbody>${roomRows}</tbody>
-        </table>
-      </div>
-    `;
-  }
-
-  document.getElementById('btn-load-report').addEventListener('click', loadReportData);
-  await loadReportData();
-}

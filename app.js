@@ -6,6 +6,76 @@ let activeTabId = null;
 let preselectedRoomId = null;
 let checkoutWatchTimer = null;
 
+// ================= แก้ปัญหา Electron บน Windows เคอร์เซอร์ล็อกหลัง alert / confirm =================
+window.alert = function (message) {
+  return new Promise((resolve) => {
+    const prevFocus = document.activeElement;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.cssText = 'z-index:99999;background:rgba(15,23,42,0.55);';
+    backdrop.innerHTML = `
+      <div class="modal-box" style="max-width:420px;text-align:center;border-top:5px solid #0f766e;padding:20px;">
+        <div style="font-size:14px;color:#1e293b;line-height:1.6;white-space:pre-line;margin-bottom:16px;">${String(message || '')}</div>
+        <button type="button" id="wn-sys-alert-ok" class="btn-primary" style="padding:8px 28px;font-size:13.5px;">ตกลง (OK)</button>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+    const okBtn = backdrop.querySelector('#wn-sys-alert-ok');
+    okBtn.focus();
+
+    const close = () => {
+      backdrop.remove();
+      if (prevFocus && typeof prevFocus.focus === 'function' && document.body.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+      resolve();
+    };
+    okBtn.addEventListener('click', close);
+    backdrop.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    });
+  });
+};
+
+// สร้างกล่อง Confirm แบบ HTML Modal (ใช้คู่กับ await wnConfirm(...))
+window.wnConfirm = function (message) {
+  return new Promise((resolve) => {
+    const prevFocus = document.activeElement;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.cssText = 'z-index:99999;background:rgba(15,23,42,0.55);';
+    backdrop.innerHTML = `
+      <div class="modal-box" style="max-width:440px;text-align:center;border-top:5px solid #d97706;padding:20px;">
+        <div style="font-size:14px;color:#1e293b;line-height:1.6;white-space:pre-line;margin-bottom:18px;">${String(message || '')}</div>
+        <div style="display:flex;justify-content:center;gap:10px;">
+          <button type="button" id="wn-sys-confirm-cancel" class="btn-secondary" style="padding:8px 20px;">ยกเลิก</button>
+          <button type="button" id="wn-sys-confirm-ok" class="btn-primary" style="padding:8px 24px;">ยืนยัน (ตกลง)</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+    const okBtn = backdrop.querySelector('#wn-sys-confirm-ok');
+    okBtn.focus();
+
+    const finish = (result) => {
+      backdrop.remove();
+      if (prevFocus && typeof prevFocus.focus === 'function' && document.body.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+      resolve(result);
+    };
+    okBtn.addEventListener('click', () => finish(true));
+    backdrop.querySelector('#wn-sys-confirm-cancel').addEventListener('click', () => finish(false));
+    backdrop.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+  });
+};
+
 document.addEventListener('DOMContentLoaded', async () => {
   setupSplashScreenAndAbout();
 
@@ -208,8 +278,12 @@ function setupAutoIdleReturn() {
     if (!currentUser || isNaN(mins) || mins <= 0) return;
     idleReturnTimer = setTimeout(() => {
       if (currentUser && activeTabId !== 'tab-rooms' && !document.querySelector('.modal-backdrop')) {
-        openOrFocusTab('tab-rooms', 'ผังห้องพักวันนี้');
-      }
+    if (currentUser.role === 'SYSADMIN') {
+      openOrFocusTab('tab-resort-info', 'ข้อมูลรีสอร์ท & เวลาเช็กเอาต์');
+    } else {
+      openOrFocusTab('tab-rooms', 'ผังห้องพักวันนี้');
+	  }
+	  }
     }, mins * 60 * 1000);
   };
   ['mousemove', 'mousedown', 'keydown', 'touchstart'].forEach(e => document.addEventListener(e, reset, { passive: true }));
@@ -300,7 +374,11 @@ function setupLogin() {
     document.getElementById('main-app').classList.remove('hidden');
 
     startCheckoutWatcher();
-    openOrFocusTab('tab-rooms', 'ผังห้องพักวันนี้');
+    if (currentUser.role === 'SYSADMIN') {
+      openOrFocusTab('tab-resort-info', 'ข้อมูลรีสอร์ท & เวลาเช็กเอาต์');
+    } else {
+      openOrFocusTab('tab-rooms', 'ผังห้องพักวันนี้');
+    }
 
     if (res.handoverRequired) {
       showDrawerHandoverPopup(res.handoverRequired);
@@ -311,17 +389,29 @@ function setupLogin() {
 }
 
 async function applyRolePermissions(role) {
-  document.querySelectorAll('.role-staff-only').forEach(el => el.classList.toggle('hidden', role !== 'STAFF'));
-  document.querySelectorAll('.role-ceo-admin').forEach(el => el.classList.toggle('hidden', role === 'STAFF'));
-  document.querySelectorAll('.role-admin-only').forEach(el => el.classList.toggle('hidden', role !== 'SYSADMIN'));
+  const r = String(role || '').toUpperCase();
+  const isFrontdesk = ['STAFF', 'MANAGER', 'CEO'].includes(r);
+  const isManagerOrCeo = ['MANAGER', 'CEO'].includes(r);
+  const isCeoOnly = r === 'CEO';
+  const isCeoOrAdmin = ['CEO', 'SYSADMIN'].includes(r);
+  const isManagerCeoAdmin = ['MANAGER', 'CEO', 'SYSADMIN'].includes(r);
+  const isAdminOnly = r === 'SYSADMIN';
+
+  document.querySelectorAll('.role-frontdesk').forEach(el => el.classList.toggle('hidden', !isFrontdesk));
+  document.querySelectorAll('.role-manager-ceo').forEach(el => el.classList.toggle('hidden', !isManagerOrCeo));
+  document.querySelectorAll('.role-ceo-only').forEach(el => el.classList.toggle('hidden', !isCeoOnly));
+  document.querySelectorAll('.role-ceo-admin').forEach(el => el.classList.toggle('hidden', !isCeoOrAdmin));
+  document.querySelectorAll('.role-manager-ceo-admin').forEach(el => el.classList.toggle('hidden', !isManagerCeoAdmin));
+  document.querySelectorAll('.role-admin-only').forEach(el => el.classList.toggle('hidden', !isAdminOnly));
 
   try {
     const modules = await window.wnApi.getAddonModules();
     const accMod = modules.find(m => m.module_code === 'ADDON_ACCOUNTING_PL');
-    const isAccEnabled = accMod && accMod.is_enabled === 1 && role !== 'STAFF';
+    const isAccEnabled = accMod && accMod.is_enabled === 1 && isCeoOnly;
     document.querySelectorAll('.addon-accounting-menu').forEach(el => el.classList.toggle('hidden', !isAccEnabled));
   } catch (e) {}
 }
+
 
 function setupAccordion() {
   document.querySelectorAll('.acc-header').forEach(header => {
@@ -378,6 +468,9 @@ async function renderTabContent(tabId) {
   if (tabId === 'tab-documents-rr3') return renderDocumentsRr3Tab(area);
   if (tabId === 'tab-custom-bills') return renderCustomBillsTab(area);
   if (tabId === 'tab-ceo-report') return renderCeoReportTab(area);
+  if (tabId === 'tab-ceo-charts') return renderCeoChartsTab(area);
+  if (tabId === 'tab-ceo-unpaid') return renderCeoUnpaidTab(area);
+  if (tabId === 'tab-ceo-discounts') return renderCeoDiscountsTab(area);
   if (tabId === 'tab-accounting') return renderAccountingTab(area);
   if (tabId === 'tab-backup') return renderBackupTab(area);
 }
@@ -659,7 +752,11 @@ async function handleRoomCardClick(roomId) {
       </div>
       <button class="btn-secondary" id="modal-btn-print-bill">พิมพ์ใบจอง (WB-)</button>
       <button class="btn-secondary" id="modal-btn-print-rr3">พิมพ์ใบลงทะเบียน ร.ร. 3</button>
+	  <button class="btn-primary" id="modal-btn-shorttime-before-booking" style="background:#0284c7;border-color:#0284c7;">
+        ⚡ เปิดพักชั่วคราวรอบเช้า (ก่อนลูกค้าจองเข้าพัก)
+      </button>
     `;
+	
   } else if (room.status === 'OCCUPIED' && room.active_bill_id) {
     actionButtonsHtml = `
       <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;margin-bottom:4px;">
@@ -850,7 +947,7 @@ async function handleRoomCardClick(roomId) {
 
       const currentDeposit = Number(room.active_key_deposit || 0);
       if (currentDeposit > 0) {
-        const ok = confirm(
+        const ok = await wnConfirm(
           `ห้อง ${room.room_code} มีมัดจำกุญแจอยู่แล้ว ${currentDeposit.toLocaleString()} บาท\n` +
           `ต้องการรับมัดจำเพิ่มอีก ${amount.toLocaleString()} บาท (รวมเป็น ${(currentDeposit + amount).toLocaleString()} บาท) กรณีเบิกกุญแจสำรองใช่หรือไม่?`
         );
@@ -905,7 +1002,7 @@ async function handleRoomCardClick(roomId) {
       const overtimeFee = parseFloat(document.getElementById('modal-overtime-fee').value) || 0;
       const overtimePayMethod = document.getElementById('modal-overtime-method').value;
       const keyDepositRefund = parseFloat(document.getElementById('modal-deposit-refund').value) || 0;
-      if (!confirm(`ยืนยันการเช็กเอาต์ห้อง ${room.room_code}?\n- ค่าปรับเกินเวลา: ${overtimeFee} บาท\n- คืนมัดจำกุญแจ: ${keyDepositRefund} บาท`)) return;
+      if (!(await wnConfirm(`ยืนยันการเช็กเอาต์ห้อง ${room.room_code}?\n- ค่าปรับเกินเวลา: ${overtimeFee} บาท\n- คืนมัดจำกุญแจ: ${keyDepositRefund} บาท`))) return;
       await window.wnApi.checkoutDetailedBill({
         billId: room.active_bill_id, roomId: room.id, room_code: room.room_code, overtimeFee, overtimePayMethod,
         keyDepositRefund, shiftId: shiftIdToUse, staffId: currentUser.id, staffName: currentUser.full_name
@@ -939,7 +1036,20 @@ async function handleRoomCardClick(roomId) {
       if (res.success && res.bill) printRegistrationRr3Single(res.bill, systemInfo.settings);
     });
   }
+
+  const btnShortBeforeBook = backdrop.querySelector('#modal-btn-shorttime-before-booking');
+  if (btnShortBeforeBook) {
+    btnShortBeforeBook.addEventListener('click', () => {
+      closeModal();
+      preselectedRoomId = room.id;
+      openOrFocusTab('tab-booking', 'รับจอง / Walk-in');
+      setTimeout(() => {
+        document.getElementById('mode-shorttime')?.click();
+      }, 150);
+    });
+  }
 }
+
 // ================= 2. หน้าฟอร์มรับจอง / WALK-IN =================
 async function renderBookingTab(area) {
   const rooms = await window.wnApi.getAllRooms();
@@ -1401,8 +1511,13 @@ async function renderBookingTab(area) {
       cust_address: payload.customer_address, nationality: payload.nationality, occupation: payload.occupation
     });
 
-    const res = await window.wnApi.createMultiBill(payload);
+    let res = await window.wnApi.createMultiBill(payload);
+    if (!res.success && res.requireConfirm) {
+      if (!(await wnConfirm(res.message))) return;
+      res = await window.wnApi.createMultiBill({ ...payload, force_override: true });
+    }
     if (!res.success) return alert(res.message);
+
 
     preselectedRoomId = null;
     if (printMode === 'BILL') {
@@ -1524,7 +1639,7 @@ async function renderManageRoomsAndAddonsTab(area) {
   };
 
   window.deleteRoomItem = async (id, code) => {
-    if (!confirm(`ต้องการลบห้อง ${code} ใช่หรือไม่?`)) return;
+    if (!(await wnConfirm(`ต้องการลบห้อง ${code} ใช่หรือไม่?`))) return;
     const res = await window.wnApi.deleteRoom(id);
     if (!res.success) alert(res.message);
     else renderTabContent('tab-manage-rooms');
@@ -1556,7 +1671,7 @@ async function renderManageRoomsAndAddonsTab(area) {
   };
 
   window.deleteAddonItem = async (id, name) => {
-    if (!confirm(`ต้องการลบรายการ "${name}" ใช่หรือไม่?`)) return;
+    if (!(await wnConfirm(`ต้องการลบรายการ "${name}" ใช่หรือไม่?`))) return;
     await window.wnApi.deleteAddon(id);
     renderTabContent('tab-manage-rooms');
   };
@@ -1863,36 +1978,57 @@ async function renderAddonsStoreTab(area) {
   });
 }
 
-// ================= 6. หน้าจัดการผู้ใช้งาน (3 สิทธิ์: SYSADMIN / CEO / STAFF) =================
+// ================= 6. หน้าจัดการผู้ใช้งาน (4 สิทธิ์: SYSADMIN / CEO / MANAGER / STAFF) =================
 async function renderUsersTab(area) {
+  const actorRole = String((currentUser && currentUser.role) || '').toUpperCase();
+  const isManager = actorRole === 'MANAGER';
+  if (!['MANAGER', 'CEO', 'SYSADMIN'].includes(actorRole)) {
+    area.innerHTML = `<div class="card-box" style="color:#dc2626;font-weight:700;">คุณไม่มีสิทธิ์เข้าถึงหน้าจัดการผู้ใช้งาน</div>`;
+    return;
+  }
+
   const users = await window.wnApi.getAllUsers();
   const rowsHtml = users.map(u => {
     const isActive = Number(u.is_active) === 1;
     const isMainAdmin = u.username === 'admin';
+    const canManageThisUser = !isManager || String(u.role || '').toUpperCase() === 'STAFF';
+
     return `
       <tr style="border-bottom:1px solid #e2e8f0;${!isActive ? 'opacity:0.55;background:#f8fafc;' : ''}">
         <td style="padding:10px;"><b>${u.username}</b></td>
         <td style="padding:10px;">${u.full_name}</td>
-        <td style="padding:10px;">${u.role}</td>
+        <td style="padding:10px;"><b>${u.role}</b></td>
         <td style="padding:10px;">
           <span style="padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;${isActive ? 'background:#dcfce7;color:#166534;' : 'background:#fee2e2;color:#991b1b;'}">
             ${isActive ? 'ใช้งานปกติ' : 'ปิดใช้งาน'}
           </span>
         </td>
         <td style="padding:10px;text-align:center;white-space:nowrap;">
-          <button type="button" class="btn-secondary btn-edit-user" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">แก้ไข / เปลี่ยนรหัส</button>
-          ${!isMainAdmin ? `
-            <button type="button" class="${isActive ? 'btn-danger' : 'btn-primary'} btn-toggle-user" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">
-              ${isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
-            </button>
-          ` : ''}
+          ${canManageThisUser ? `
+            <button type="button" class="btn-secondary btn-edit-user" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">แก้ไข / เปลี่ยนรหัส</button>
+            ${!isMainAdmin ? `
+              <button type="button" class="${isActive ? 'btn-danger' : 'btn-primary'} btn-toggle-user" data-id="${u.id}" style="padding:4px 10px;font-size:12px;">
+                ${isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+              </button>
+            ` : ''}
+          ` : `<span style="font-size:11.5px;color:#94a3b8;">จำกัดสิทธิ์ผู้จัดการ</span>`}
         </td>
       </tr>
     `;
   }).join('');
 
+  const roleOptionsHtml = isManager
+    ? `<option value="STAFF">STAFF (พนักงานหน้างาน)</option>`
+    : `
+      <option value="STAFF">STAFF (พนักงานหน้างาน)</option>
+      <option value="MANAGER">MANAGER (ผู้จัดการหน้างาน)</option>
+      <option value="CEO">CEO (เจ้าของ / ผู้บริหารระดับสูง)</option>
+      <option value="SYSADMIN">SYSADMIN (ช่างเทคนิค / ผู้ดูแลระบบ)</option>
+    `;
+
   area.innerHTML = `
-    <h2 style="margin-bottom:14px;">จัดการบัญชีผู้ใช้งานระบบ (SysAdmin / CEO / Staff)</h2>
+    <h2 style="margin-bottom:6px;">จัดการบัญชีผู้ใช้งานระบบ (SysAdmin / CEO / Manager / Staff)</h2>
+    ${isManager ? `<p style="font-size:12.5px;color:#b45309;font-weight:700;margin-bottom:12px;">* สิทธิ์ผู้จัดการ (MANAGER): สามารถเพิ่ม อนุมัติ และแก้ไขได้เฉพาะบัญชีพนักงาน (STAFF) เท่านั้น</p>` : ''}
     <div class="card-box" style="max-width:860px;">
       <div class="form-grid-3">
         <div class="field-box"><label>Username *</label><input type="text" id="usr-name" placeholder="เช่น staff2" /></div>
@@ -1902,11 +2038,7 @@ async function renderUsersTab(area) {
       <div class="form-grid-2">
         <div class="field-box">
           <label>สิทธิ์การใช้งาน</label>
-          <select id="usr-role">
-            <option value="STAFF">STAFF (พนักงานหน้างาน)</option>
-            <option value="CEO">CEO (ผู้บริหารดูภาพรวม)</option>
-            <option value="SYSADMIN">SYSADMIN (ผู้ดูแลระบบสูงสุด)</option>
-          </select>
+          <select id="usr-role">${roleOptionsHtml}</select>
         </div>
         <div class="field-box" style="display:flex;align-items:flex-end;">
           <button type="button" id="btn-save-usr" class="btn-primary" style="width:100%;">เพิ่มผู้ใช้งานใหม่</button>
@@ -1934,7 +2066,8 @@ async function renderUsersTab(area) {
     const fullName = document.getElementById('usr-full').value.trim();
     const role = document.getElementById('usr-role').value;
     if (!username || !password || !fullName) return alert('กรุณากรอกข้อมูลให้ครบ');
-    await window.wnApi.saveUser({ username, password, full_name: fullName, role, is_active: 1 });
+    const res = await window.wnApi.saveUser({ username, password, full_name: fullName, role, is_active: 1, actorRole });
+    if (res && res.success === false) return alert(res.message);
     renderUsersTab(area);
   });
 
@@ -1945,14 +2078,11 @@ async function renderUsersTab(area) {
       if (!u) return;
       const nextActive = Number(u.is_active) === 1 ? 0 : 1;
       const actionTxt = nextActive === 0 ? 'ปิดใช้งาน' : 'เปิดใช้งาน';
-      if (!confirm(`ยืนยันการ${actionTxt}บัญชี "${u.username} (${u.full_name})" ใช่หรือไม่?`)) return;
-      await window.wnApi.saveUser({
-        id: u.id,
-        username: u.username,
-        full_name: u.full_name,
-        role: u.role,
-        is_active: nextActive
+      if (!(await wnConfirm(`ยืนยันการ${actionTxt}บัญชี "${u.username} (${u.full_name})" ใช่หรือไม่?`))) return;
+      const res = await window.wnApi.saveUser({
+        id: u.id, username: u.username, full_name: u.full_name, role: u.role, is_active: nextActive, actorRole
       });
+      if (res && res.success === false) return alert(res.message);
       renderUsersTab(area);
     });
   });
@@ -1962,6 +2092,15 @@ async function renderUsersTab(area) {
       const id = Number(btn.dataset.id);
       const u = users.find(x => x.id === id);
       if (!u) return;
+
+      const editRoleOptions = isManager
+        ? `<option value="STAFF" selected>STAFF (พนักงานหน้างาน)</option>`
+        : `
+          <option value="STAFF" ${u.role === 'STAFF' ? 'selected' : ''}>STAFF (พนักงานหน้างาน)</option>
+          <option value="MANAGER" ${u.role === 'MANAGER' ? 'selected' : ''}>MANAGER (ผู้จัดการหน้างาน)</option>
+          <option value="CEO" ${u.role === 'CEO' ? 'selected' : ''}>CEO (เจ้าของ / ผู้บริหารระดับสูง)</option>
+          <option value="SYSADMIN" ${u.role === 'SYSADMIN' ? 'selected' : ''}>SYSADMIN (ช่างเทคนิค / ผู้ดูแลระบบ)</option>
+        `;
 
       const backdrop = document.createElement('div');
       backdrop.className = 'modal-backdrop';
@@ -1983,11 +2122,7 @@ async function renderUsersTab(area) {
           </div>
           <div class="field-box">
             <label>ตำแหน่งสิทธิ์</label>
-            <select id="edit-usr-role" ${u.username === 'admin' ? 'disabled' : ''}>
-              <option value="STAFF" ${u.role === 'STAFF' ? 'selected' : ''}>STAFF (พนักงานหน้างาน)</option>
-              <option value="CEO" ${u.role === 'CEO' ? 'selected' : ''}>CEO (ผู้บริหารดูภาพรวม)</option>
-              <option value="SYSADMIN" ${u.role === 'SYSADMIN' ? 'selected' : ''}>SYSADMIN (ผู้ดูแลระบบสูงสุด)</option>
-            </select>
+            <select id="edit-usr-role" ${u.username === 'admin' ? 'disabled' : ''}>${editRoleOptions}</select>
           </div>
           <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
             <button type="button" id="btn-cancel-edit-usr" class="btn-secondary">ยกเลิก</button>
@@ -2005,14 +2140,10 @@ async function renderUsersTab(area) {
         const newRole = backdrop.querySelector('#edit-usr-role').value;
         if (!newUsername || !newFull) return alert('กรุณากรอก Username และชื่อ-สกุลให้ครบ');
 
-        await window.wnApi.saveUser({
-          id: u.id,
-          username: newUsername,
-          password: newPass,
-          full_name: newFull,
-          role: newRole,
-          is_active: Number(u.is_active)
+        const res = await window.wnApi.saveUser({
+          id: u.id, username: newUsername, password: newPass, full_name: newFull, role: newRole, is_active: Number(u.is_active), actorRole
         });
+        if (res && res.success === false) return alert(res.message);
         backdrop.remove();
         renderUsersTab(area);
       });
@@ -2043,7 +2174,7 @@ async function renderBackupTab(area) {
   });
 
   document.getElementById('btn-do-restore').addEventListener('click', async () => {
-    if (!confirm('คำเตือน: การเรียกคืนข้อมูลจะทับข้อมูลปัจจุบันทั้งหมด ยืนยันดำเนินการต่อหรือไม่?')) return;
+    if (!(await wnConfirm('คำเตือน: การเรียกคืนข้อมูลจะทับข้อมูลปัจจุบันทั้งหมด ยืนยันดำเนินการต่อหรือไม่?'))) return;
     const res = await window.wnApi.restoreDatabase();
     if (!res.canceled) {
       alert('เรียกคืนข้อมูลเรียบร้อยแล้ว ระบบจะรีโหลดหน้าจอใหม่');
@@ -2209,8 +2340,8 @@ async function renderCustomBillsTab(area) {
             </select>
           </div>
           <div class="field-box">
-            <label>เลขที่เอกสาร (เว้นว่าง = รัน DOC- อัตโนมัติ)</label>
-            <input type="text" id="cb-doc-number" placeholder="เช่น DOC-202612-0001" />
+            <label>เลขที่เอกสาร/พิมพ์แก้ไขได้</label>
+            <input type="text" id="cb-doc-number" placeholder="WN-2070-01-0001" />
           </div>
           <div class="field-box">
             <label>วันที่ออกเอกสาร (แก้ได้อิสระ)</label>
@@ -2220,7 +2351,7 @@ async function renderCustomBillsTab(area) {
 
         <div class="form-grid-2">
           <div class="field-box" style="position:relative;">
-            <label>ชื่อลูกค้า / บริษัท * (พิมพ์เพื่อดึงจากฐานลูกค้าเก่าได้)</label>
+            <label>ชื่อลูกค้า * (พิมพ์เพื่อดึงจากฐานลูกค้าเก่าได้)</label>
             <input type="text" id="cb-cust-name" placeholder="พิมพ์ชื่อลูกค้าหรือชื่อบริษัท..." autocomplete="off" />
             <div id="cb-cust-dropdown" class="hidden" style="position:absolute;top:100%;left:0;right:0;background:#fff;border:1.5px solid #0f766e;border-radius:6px;max-height:160px;overflow-y:auto;z-index:99;box-shadow:0 4px 12px rgba(0,0,0,0.15);"></div>
           </div>
@@ -2231,13 +2362,13 @@ async function renderCustomBillsTab(area) {
         </div>
 
         <div class="field-box">
-          <label>ที่อยู่ลูกค้า / บริษัท</label>
+          <label>ที่อยู่ลูกค้า</label>
           <input type="text" id="cb-cust-address" placeholder="ระบุที่อยู่สำหรับแสดงบนหัวบิล" />
         </div>
 
         <div class="form-grid-3">
-          <div class="field-box"><label>เข้าพักวันที่ (แสดงในหมายเหตุ)</label><input type="date" id="cb-checkin" value="${fmtDate(today)}" /></div>
-          <div class="field-box"><label>ออกวันที่ (แสดงในหมายเหตุ)</label><input type="date" id="cb-checkout" value="${fmtDate(tomorrow)}" /></div>
+          <div class="field-box"><label>เข้าพักวันที่ </label><input type="date" id="cb-checkin" value="${fmtDate(today)}" /></div>
+          <div class="field-box"><label>ออกวันที่ </label><input type="date" id="cb-checkout" value="${fmtDate(tomorrow)}" /></div>
           <div class="field-box"><label>จำนวนคืน</label><input type="number" id="cb-nights" value="1" min="1" /></div>
         </div>
 
@@ -2270,7 +2401,7 @@ async function renderCustomBillsTab(area) {
             <input type="number" id="cb-discount" value="0" min="0" />
           </div>
           <div class="field-box">
-            <label>เพิ่มเติม (หมายเหตุบรรทัดที่ 2 — ใส่ได้อิสระ)</label>
+            <label>หมายเหตุเพิ่มเติม</label>
             <input type="text" id="cb-extra-remark" placeholder="เช่น อาหารเช้า, ค่าบริการจัดประชุม ฯลฯ" />
           </div>
         </div>
@@ -2307,24 +2438,46 @@ let customItems = [];
           <td style="padding:4px;"><input type="number" class="cb-inp-qty" data-idx="${idx}" value="${it.qty}" min="1" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-size:12px;" /></td>
           <td style="padding:4px;"><input type="text" class="cb-inp-unit" data-idx="${idx}" value="${it.unit}" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-size:12px;" /></td>
           <td style="padding:4px;"><input type="number" class="cb-inp-price" data-idx="${idx}" value="${it.price}" min="0" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:4px;text-align:right;font-size:12px;font-weight:700;" /></td>
-          <td style="padding:4px;text-align:right;font-weight:700;">${lineTotal.toLocaleString()}</td>
+          <td class="cb-line-total" style="padding:4px;text-align:right;font-weight:700;">${lineTotal.toLocaleString()}</td>
           <td style="padding:4px;text-align:center;"><button type="button" class="btn-danger cb-btn-rm-row" data-idx="${idx}" style="padding:2px 6px;font-size:11px;">X</button></td>
         </tr>
       `;
     }).join('');
 
-    tbody.querySelectorAll('.cb-inp-desc').forEach(el => el.addEventListener('input', (e) => { customItems[e.target.dataset.idx].desc = e.target.value; updateLivePreview(); }));
-    tbody.querySelectorAll('.cb-inp-qty').forEach(el => el.addEventListener('input', (e) => { customItems[e.target.dataset.idx].qty = parseFloat(e.target.value) || 0; renderItemsTableAndPreview(); }));
-    tbody.querySelectorAll('.cb-inp-unit').forEach(el => el.addEventListener('input', (e) => { customItems[e.target.dataset.idx].unit = e.target.value; updateLivePreview(); }));
-    tbody.querySelectorAll('.cb-inp-price').forEach(el => el.addEventListener('input', (e) => { customItems[e.target.dataset.idx].price = parseFloat(e.target.value) || 0; renderItemsTableAndPreview(); }));
-    tbody.querySelectorAll('.cb-btn-rm-row').forEach(el => el.addEventListener('click', (e) => {
-    customItems.splice(Number(e.target.dataset.idx), 1);
-    renderItemsTableAndPreview();
-  }));
+    tbody.querySelectorAll('.cb-inp-desc').forEach(el => el.addEventListener('input', (e) => {
+      customItems[e.target.dataset.idx].desc = e.target.value;
+      updateLivePreview();
+    }));
 
+    tbody.querySelectorAll('.cb-inp-qty').forEach(el => el.addEventListener('input', (e) => {
+      const idx = Number(e.target.dataset.idx);
+      customItems[idx].qty = parseFloat(e.target.value) || 0;
+      const rowTotal = customItems[idx].qty * Number(customItems[idx].price || 0);
+      e.target.closest('tr').querySelector('.cb-line-total').textContent = rowTotal.toLocaleString();
+      updateLivePreview();
+    }));
+
+    tbody.querySelectorAll('.cb-inp-unit').forEach(el => el.addEventListener('input', (e) => {
+      customItems[e.target.dataset.idx].unit = e.target.value;
+      updateLivePreview();
+    }));
+
+    tbody.querySelectorAll('.cb-inp-price').forEach(el => el.addEventListener('input', (e) => {
+      const idx = Number(e.target.dataset.idx);
+      customItems[idx].price = parseFloat(e.target.value) || 0;
+      const rowTotal = Number(customItems[idx].qty || 0) * customItems[idx].price;
+      e.target.closest('tr').querySelector('.cb-line-total').textContent = rowTotal.toLocaleString();
+      updateLivePreview();
+    }));
+
+    tbody.querySelectorAll('.cb-btn-rm-row').forEach(el => el.addEventListener('click', (e) => {
+      customItems.splice(Number(e.target.dataset.idx), 1);
+      renderItemsTableAndPreview();
+    }));
 
     updateLivePreview();
   }
+
 
   function updateLivePreview() {
     const s = systemInfo.settings || {};
@@ -2470,7 +2623,7 @@ let customItems = [];
 
   document.getElementById('cb-btn-del-history').addEventListener('click', async () => {
     const id = Number(document.getElementById('cb-edit-id').value);
-    if (!id || !confirm('ต้องการลบประวัติบิลแยกใบนี้ใช่หรือไม่?')) return;
+    if (!id || !(await wnConfirm('ต้องการลบประวัติบิลแยกใบนี้ใช่หรือไม่?'))) return;
     await window.wnApi.deleteCustomBill(id);
     renderCustomBillsTab(area);
   });
