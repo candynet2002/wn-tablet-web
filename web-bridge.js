@@ -192,7 +192,7 @@
       const fallback = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       try {
         const apiUrl = (localStorage.getItem('wn_styles_api_url') || '').trim()
-          || 'https://github.com/repos/candynet2002/wn-tablet-web/contents';
+          || 'https://api.github.com/repos/candynet2002/wn-tablet-web/contents';
         const res = await fetch(apiUrl);
         if (!res.ok) return fallback;
 
