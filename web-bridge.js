@@ -189,26 +189,36 @@
     },
 
     getStyleFiles: async () => {
-      const list = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
+      const fallback = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       try {
-        const apiUrl = (localStorage.getItem('wn_styles_api_url') || '').trim();
-        if (!apiUrl) return list;
+        const apiUrl = (localStorage.getItem('wn_styles_api_url') || '').trim()
+          || 'https://github.com';
         const res = await fetch(apiUrl);
-        if (res.ok) {
-          const files = await res.json();
-          const styleFiles = files
-            .map(f => f.name)
-            .filter(name => /^style.*\.css$/i.test(name) && name.toLowerCase() !== 'style.css')
-            .sort();
+        if (!res.ok) return fallback;
 
-          styleFiles.forEach((fname, idx) => {
-            list.push({ fileName: fname, label: `${idx + 2}. ${fname}` });
-          });
-        }
+        const files = await res.json();
+        const styleFiles = files
+          .filter(f => f && f.name && /^style.*\.css$/i.test(f.name))
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        if (styleFiles.length === 0) return fallback;
+
+        const defaultLabels = {
+          'style.css': '1. มาตรฐาน (Default)',
+          'style002.css': '2. Apple MacBook',
+          'style003.css': '3. ผลึกแก้วโค้งมน 3D'
+        };
+
+        return styleFiles.map((f, idx) => {
+          const fname = f.name;
+          const cleanName = fname.replace(/^style\d*/i, '').replace(/\.css$/i, '');
+          const autoLabel = defaultLabels[fname] || `${idx + 1}. ${cleanName || fname.replace(/\.css$/i, '')}`;
+          return { fileName: fname, label: autoLabel };
+        });
       } catch (e) {
         console.error('Fetch styles error:', e);
+        return fallback;
       }
-      return list;
     },
 
     updateSettings: async (updates) => {
