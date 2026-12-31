@@ -161,24 +161,46 @@
   window.wnApi = {
     getSystemInfo: async () => {
       const cfg = getSbCfg();
+      let cloudSettings = {};
+      try {
+        const rows = await sbGet('resort_settings?limit=1');
+        if (rows[0] && rows[0].settings_json) {
+          cloudSettings = typeof rows[0].settings_json === 'string'
+            ? JSON.parse(rows[0].settings_json)
+            : rows[0].settings_json;
+
+          const cacheKeys = [
+            'resort_name_th', 'resort_name_en', 'resort_address', 'resort_phone',
+            'resort_tax_id', 'resort_logo_data', 'resort_bill_logo_data',
+            'standard_checkout_time', 'checkout_warn_minutes', 'short_time_hours', 'default_key_deposit'
+          ];
+          cacheKeys.forEach(k => {
+            if (cloudSettings[k] !== undefined) {
+              localStorage.setItem(`wn_${k}`, String(cloudSettings[k]));
+            }
+          });
+        }
+      } catch (e) {}
+
       return {
         dbPath: 'Supabase Cloud (Online Mode)',
         attachmentsDir: '',
         settings: {
           resort_id: cfg.resortId,
-          resort_name_th: localStorage.getItem('wn_resort_name_th') || '',
-          resort_name_en: localStorage.getItem('wn_resort_name_en') || '',
-          resort_address: localStorage.getItem('wn_resort_address') || '',
-          resort_phone: localStorage.getItem('wn_resort_phone') || '',
-          resort_tax_id: localStorage.getItem('wn_resort_tax_id') || '',
-          resort_logo_data: localStorage.getItem('wn_resort_logo_data') || '',
-          resort_bill_logo_data: localStorage.getItem('wn_resort_bill_logo_data') || '',
+          resort_name_th: cloudSettings.resort_name_th || localStorage.getItem('wn_resort_name_th') || '',
+          resort_name_en: cloudSettings.resort_name_en || localStorage.getItem('wn_resort_name_en') || '',
+          resort_address: cloudSettings.resort_address || localStorage.getItem('wn_resort_address') || '',
+          resort_phone: cloudSettings.resort_phone || localStorage.getItem('wn_resort_phone') || '',
+          resort_tax_id: cloudSettings.resort_tax_id || localStorage.getItem('wn_resort_tax_id') || '',
+          resort_logo_data: cloudSettings.resort_logo_data || localStorage.getItem('wn_resort_logo_data') || '',
+          resort_bill_logo_data: cloudSettings.resort_bill_logo_data || localStorage.getItem('wn_resort_bill_logo_data') || '',
           theme_color: localStorage.getItem('wn_theme_color') || 'emerald',
           ui_style: localStorage.getItem('wn_ui_style') || 'style.css',
-          default_opening_cash: '1000',
-          standard_checkout_time: '12:00',
-          checkout_warn_minutes: '30',
-          short_time_hours: '2',
+          default_opening_cash: cloudSettings.default_opening_cash || '1000',
+          standard_checkout_time: cloudSettings.standard_checkout_time || localStorage.getItem('wn_standard_checkout_time') || '12:00',
+          checkout_warn_minutes: cloudSettings.checkout_warn_minutes || localStorage.getItem('wn_checkout_warn_minutes') || '30',
+          short_time_hours: cloudSettings.short_time_hours || localStorage.getItem('wn_short_time_hours') || '2',
+          default_key_deposit: cloudSettings.default_key_deposit || localStorage.getItem('wn_default_key_deposit') || '100',
           supabase_url: cfg.url,
           supabase_anon_key: cfg.key
         },
