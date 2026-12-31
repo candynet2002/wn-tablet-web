@@ -1,0 +1,35 @@
+{
+  "name": "wn-stay-app-v1",
+  "version": "1.0.0",
+  "description": "Wn-stay-App V1.0 (Offline Single-Machine Edition) - ระบบจัดการรีสอร์ทแบบออฟไลน์",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build-win": "electron-builder --win"
+  },
+  "allowScripts": {
+    "electron": true
+  },
+  "build": {
+    "appId": "com.wannagarden.wnstay",
+    "productName": "Wn-stay-App",
+    "win": {
+      "target": "nsis",
+      "icon": "Wn-icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  },
+  "author": "Wanna Garden Resort",
+  "license": "ISC",
+  "dependencies": {
+    "sql.js": "^1.11.0"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  }
+}
