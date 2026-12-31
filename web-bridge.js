@@ -19,7 +19,6 @@
     };
   }
 
-  // สูตรวันทำการโรงแรมลบ 6 ชั่วโมง (ตัดรอบวันใหม่เวลา 06:00 น. ตามมาตรฐานสากลโรงแรม)
   function hotelBusinessDateIso(dateObj = new Date()) {
     const shifted = new Date(dateObj.getTime() - 6 * 60 * 60 * 1000);
     return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}-${String(shifted.getDate()).padStart(2, '0')}`;
@@ -93,7 +92,6 @@
     });
   }
 
-  // หน้าต่างฟอร์มตั้งค่า Supabase Cloud
   window.addEventListener('DOMContentLoaded', () => {
     const cfg = getSbCfg();
     if (cfg.url && cfg.key && cfg.resortId) return;
@@ -168,17 +166,6 @@
           cloudSettings = typeof rows[0].settings_json === 'string'
             ? JSON.parse(rows[0].settings_json)
             : rows[0].settings_json;
-
-          const cacheKeys = [
-            'resort_name_th', 'resort_name_en', 'resort_address', 'resort_phone',
-            'resort_tax_id', 'resort_logo_data', 'resort_bill_logo_data',
-            'standard_checkout_time', 'checkout_warn_minutes', 'short_time_hours', 'default_key_deposit'
-          ];
-          cacheKeys.forEach(k => {
-            if (cloudSettings[k] !== undefined) {
-              localStorage.setItem(`wn_${k}`, String(cloudSettings[k]));
-            }
-          });
         }
       } catch (e) {}
 
@@ -198,9 +185,13 @@
           ui_style: localStorage.getItem('wn_ui_style') || 'style.css',
           default_opening_cash: cloudSettings.default_opening_cash || '1000',
           standard_checkout_time: cloudSettings.standard_checkout_time || localStorage.getItem('wn_standard_checkout_time') || '12:00',
-          checkout_warn_minutes: cloudSettings.checkout_warn_minutes || localStorage.getItem('wn_checkout_warn_minutes') || '30',
-          short_time_hours: cloudSettings.short_time_hours || localStorage.getItem('wn_short_time_hours') || '2',
-          default_key_deposit: cloudSettings.default_key_deposit || localStorage.getItem('wn_default_key_deposit') || '100',
+          checkout_warn_minutes: cloudSettings.checkout_warn_minutes || '30',
+          short_time_hours: cloudSettings.short_time_hours || '2',
+          default_key_deposit: cloudSettings.default_key_deposit || '100',
+          resort_qr_data: cloudSettings.resort_qr_data || '',
+          bank_name: cloudSettings.bank_name || '',
+          bank_account_no: cloudSettings.bank_account_no || '',
+          bank_account_name: cloudSettings.bank_account_name || '',
           supabase_url: cfg.url,
           supabase_anon_key: cfg.key
         },
@@ -379,7 +370,6 @@
       return { success: true };
     },
 
-    // รับชำระยอดค้างชำระ: ส่งคิวเข้าเครื่องแม่ (Hybrid) + อัปเดตยอดชั่วคราวบน Cloud ทันที
     payRemainingBalance: async (payload = {}) => {
       const cfg = getSbCfg();
       if (!cfg.url || !cfg.key || !cfg.resortId) {
@@ -415,7 +405,6 @@
       const totalAmount = Number(targetBill?.total_amount ?? payload.totalAmount ?? 0);
       const staffName = payload.staffName || getActiveStaffName('Tablet');
 
-      // 1. ส่งคำสั่งเข้าคิว tablet_actions ให้เครื่องแม่ (main.js) ลง SQLite และบันทึกบัญชีจริง
       await queueTabletAction('PAY_REMAINING', {
         ...payload,
         room_code: roomCode || targetBill?.room_code || '',
@@ -425,7 +414,6 @@
         staff_name: staffName
       }, staffName);
 
-      // 2. อัปเดตยอดชั่วคราวบน Cloud เพื่อให้หน้าจอแท็บเล็ตเปลี่ยนทันทีระหว่างรอเครื่องแม่ซิงก์
       if (targetBill) {
         const filterCol = targetBill.local_id !== undefined && targetBill.local_id !== null
           ? `local_id=eq.${encodeURIComponent(targetBill.local_id)}`
@@ -451,7 +439,6 @@
         remaining: Math.max(0, totalAmount - newPaidAmount)
       };
     },
-
 
     getAllAddons: async () => [
       { id: 1, name: 'เตียงเสริม (Extra Bed)', price: 150, is_active: 1 },
@@ -800,7 +787,7 @@
           nights: 1,
           room_rate: Number(b.total_amount || 0)
         }));
-      const customDocs = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]');
+      const customDocs = await sbGet('custom_documents?order=local_id.desc&limit=200');
       return { inSystem, customDocs };
     },
 
@@ -921,7 +908,7 @@
     runSupabaseSyncNow: async () => ({ status: 'success', time: new Date().toLocaleTimeString('th-TH', { hour12: false }) }),
     getSyncConflicts: async () => [],
     resolveSyncConflict: async () => ({ success: true }),
-	    getCeoReport: async ({ startDate, endDate }) => {
+    getCeoReport: async ({ startDate, endDate }) => {
       const [bills, rooms] = await Promise.all([
         sbGet('bookings_bills?order=local_id.desc&limit=1000'),
         sbGet('rooms?order=room_code.asc')
@@ -1071,7 +1058,10 @@
       return { rooms, stackedSeries, yearlyCompare, addonRows: Object.values(addonMap) };
     },
 
-    getCustomBills: async () => JSON.parse(localStorage.getItem('wn_custom_bills') || '[]'),
+    getCustomBills: async () => {
+      const rows = await sbGet('custom_documents?order=local_id.desc&limit=200');
+      return rows.map(c => ({ ...c, id: c.local_id || c.id }));
+    },
     saveCustomBill: async (doc) => {
       const list = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]');
       const now = new Date();
