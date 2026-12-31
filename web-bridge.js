@@ -768,6 +768,7 @@
           room_rate: Number(b.total_amount || 0)
         }));
     },
+	
     getAllDocuments: async ({ startDate, endDate }) => {
       const bills = await sbGet('bookings_bills?order=local_id.desc&limit=300');
       const inSystem = bills
@@ -787,7 +788,14 @@
           nights: 1,
           room_rate: Number(b.total_amount || 0)
         }));
-      const customDocs = await sbGet('custom_documents?order=local_id.desc&limit=200');
+      const rawCustom = await sbGet('custom_documents?order=local_id.desc&limit=200');
+      const customDocs = rawCustom
+        .filter(c => {
+          const d = (c.doc_date || '').slice(0, 10);
+          if (startDate && endDate && d) return d >= startDate && d <= endDate;
+          return true;
+        })
+        .map(c => ({ ...c, id: c.local_id || c.id }));
       return { inSystem, customDocs };
     },
 
