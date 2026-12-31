@@ -108,7 +108,7 @@
         <h3 style="color:#064e3b;margin:0 0 12px 0;font-size:16px;">☁️ ตั้งค่าเชื่อมต่อ Supabase Cloud</h3>
         <div style="margin-bottom:10px;">
           <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">1. Supabase Project URL:</label>
-          <input type="text" id="wb-inp-url" placeholder="https://xxxx.supabase.co" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" />
+          <input type="text" id="wb-inp-url" placeholder="https://supabase.co" style="width:100%;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;" />
         </div>
         <div style="margin-bottom:10px;">
           <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">2. Supabase Anon Public Key:</label>
@@ -205,7 +205,7 @@
       const fallback = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       try {
         const apiUrl = (localStorage.getItem('wn_styles_api_url') || '').trim()
-          || 'https://api.github.com/repos/candynet2002/wn-tablet-web/contents';
+          || 'https://github.com';
         const res = await fetch(apiUrl);
         if (!res.ok) return fallback;
 
@@ -312,11 +312,7 @@
         const rid = r.id || idx + 1;
         const docType = b ? (isBookingBill(b) ? 'BOOKING' : 'RECEIPT') : null;
         const stdOut = localStorage.getItem('wn_standard_checkout_time') || '12:00';
-
-        let displayStatus = (r.status || 'AVAILABLE').trim();
-        if (!b && (displayStatus === 'OCCUPIED' || displayStatus === 'RESERVED')) {
-          displayStatus = 'AVAILABLE';
-        }
+        const displayStatus = (r.status || 'AVAILABLE').trim();
 
         return {
           id: rid,
@@ -768,7 +764,7 @@
           room_rate: Number(b.total_amount || 0)
         }));
     },
-	
+
     getAllDocuments: async ({ startDate, endDate }) => {
       const bills = await sbGet('bookings_bills?order=local_id.desc&limit=300');
       const inSystem = bills
@@ -1085,7 +1081,6 @@
       const list = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]').filter(x => Number(x.id) !== Number(id));
       localStorage.setItem('wn_custom_bills', JSON.stringify(list));
       return { success: true };
-    },
-
+    }
   };
 })();
