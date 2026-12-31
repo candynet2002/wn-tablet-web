@@ -762,6 +762,9 @@ async function handleRoomCardClick(roomId) {
 	  <button class="btn-primary" id="modal-btn-shorttime-before-booking" style="background:#0284c7;border-color:#0284c7;">
         ⚡ เปิดพักชั่วคราวรอบเช้า (ก่อนลูกค้าจองเข้าพัก)
       </button>
+      <button class="btn-danger" id="modal-btn-cancel-booking" style="margin-top:4px;">
+        ❌ ยกเลิกการจอง (คืนสถานะห้องว่าง)
+      </button>
     `;
 	
   } else if (room.status === 'OCCUPIED' && room.active_bill_id) {
@@ -1055,6 +1058,22 @@ async function handleRoomCardClick(roomId) {
       setTimeout(() => {
         document.getElementById('mode-shorttime')?.click();
       }, 150);
+    });
+  }
+    const btnCancelBooking = backdrop.querySelector('#modal-btn-cancel-booking');
+  if (btnCancelBooking) {
+    btnCancelBooking.addEventListener('click', async () => {
+      if (!(await wnConfirm(`ยืนยันการยกเลิกการจองห้อง ${room.room_code} ของคุณ "${room.active_customer_name || '-'}" ใช่หรือไม่?\n(ระบบจะคืนสถานะห้องเป็นสีเขียว "ว่าง" ทันที)`))) return;
+      const res = await window.wnApi.cancelBookingBill({
+        billId: room.active_bill_id,
+        roomId: room.id,
+        reason: `ยกเลิกการจองห้อง ${room.room_code} (คุณ${room.active_customer_name || '-'})`,
+        staffId: currentUser?.id,
+        staffName: currentUser?.full_name || 'เจ้าหน้าที่'
+      });
+      if (!res || !res.success) return alert(res?.message || 'ไม่สามารถยกเลิกการจองได้');
+      closeModal();
+      renderTabContent('tab-rooms');
     });
   }
 }
