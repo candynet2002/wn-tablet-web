@@ -781,6 +781,28 @@
           room_rate: Number(b.total_amount || 0)
         }));
     },
+    getAllDocuments: async ({ startDate, endDate }) => {
+      const bills = await sbGet('bookings_bills?order=local_id.desc&limit=300');
+      const inSystem = bills
+        .filter(b => {
+          const d = (b.checkin_date || '').slice(0, 10);
+          if (startDate && endDate) return d >= startDate && d <= endDate;
+          return true;
+        })
+        .map(b => ({
+          ...b,
+          id: b.local_id || b.id,
+          check_in_date: b.checkin_date || '',
+          check_out_date: b.checkout_date || '',
+          grand_total: Number(b.total_amount || 0),
+          paid_amount: Number(b.paid_amount || 0),
+          doc_type: b.doc_type || ((b.doc_number || '').startsWith('WB-') ? 'BOOKING' : 'RECEIPT'),
+          nights: 1,
+          room_rate: Number(b.total_amount || 0)
+        }));
+      const customDocs = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]');
+      return { inSystem, customDocs };
+    },
 
     saveAddon: async () => ({ success: true }),
     deleteAddon: async () => ({ success: true }),

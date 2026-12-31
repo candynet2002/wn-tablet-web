@@ -591,15 +591,15 @@ function printShiftHandoverA5(reportData, businessDate, shiftCode, settings) {
 }
 
 
-// 3. หน้าเอกสาร & ทะเบียนผู้พัก (ร.ร. 3 / ร.ร. 4 & ระเบียนบิลย้อนหลัง) — เข้าได้ทั้ง STAFF, CEO, SYSADMIN
+// 3. หน้าศูนย์รวมทะเบียนเอกสาร (ใบจอง • บิลในระบบ • บิลนอกระบบ & ทะเบียนผู้พัก ร.ร. 3 / ร.ร. 4)
 async function renderDocumentsRr3Tab(area) {
   const todayStr = getHotelBusinessDateIso();
   area.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
       <div>
-        <h2>ระเบียนบิล & สมุดทะเบียนผู้พัก (ร.ร. 3 / ร.ร. 4) ส่งราชการ</h2>
+        <h2>ศูนย์รวมทะเบียนเอกสาร (ใบจอง • บิลในระบบ • บิลนอกระบบ & ร.ร. 3)</h2>
         <div style="font-size:12.5px;color:#64748b;margin-top:2px;">
-          พิมพ์ใบเสร็จรับเงิน (WN-), ใบจอง (WB-), ใบลงทะเบียนเข้าพัก ร.ร. 3 รายบุคคล และสมุดทะเบียนผู้พักรวมส่งอำเภอ
+          ตรวจสอบประวัติการจอง บิลใบเสร็จในระบบ บิลนอกระบบ ค้นหารายชื่อลูกค้า และสั่งพิมพ์เอกสารย้อนหลังได้ทันที
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;flex-wrap:wrap;">
@@ -611,20 +611,35 @@ async function renderDocumentsRr3Tab(area) {
         <button type="button" id="btn-print-rr3-all" class="btn-secondary" style="padding:6px 14px;">พิมพ์สมุด ร.ร. 3 / ร.ร. 4 (A4 แนวนอน)</button>
       </div>
     </div>
+
+    <!-- แถบเลือกหมวดหมู่เอกสาร + ช่องค้นหาด่วน -->
+    <div class="card-box" style="margin-bottom:12px;padding:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="doc-filter-tabs">
+          <button type="button" class="btn-primary doc-cat-btn" data-cat="ALL" style="padding:6px 12px;font-size:12.5px;">📋 ทั้งหมด (<span id="cnt-doc-all">0</span>)</button>
+          <button type="button" class="btn-secondary doc-cat-btn" data-cat="BOOKING" style="padding:6px 12px;font-size:12.5px;">📅 ใบจอง WB- (<span id="cnt-doc-booking">0</span>)</button>
+          <button type="button" class="btn-secondary doc-cat-btn" data-cat="RECEIPT" style="padding:6px 12px;font-size:12.5px;">🧾 ใบเสร็จในระบบ WN- (<span id="cnt-doc-receipt">0</span>)</button>
+          <button type="button" class="btn-secondary doc-cat-btn" data-cat="CUSTOM" style="padding:6px 12px;font-size:12.5px;">📂 บิลนอกระบบ/บิลแยก (<span id="cnt-doc-custom">0</span>)</button>
+        </div>
+        <div style="flex:1;min-width:240px;max-width:340px;">
+          <input type="text" id="doc-quick-search" placeholder="🔍 ค้นหาชื่อลูกค้า, เบอร์โทร, เลขบิล, เลขห้อง..." style="width:100%;padding:7px 10px;border:1.5px solid #0f766e;border-radius:6px;font-size:12.5px;" />
+        </div>
+      </div>
+    </div>
+
     <div class="card-box">
-      <div class="section-heading">รายการผู้เข้าพักและเอกสารบิลในช่วงวันที่เลือก</div>
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead>
             <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
-              <th style="padding:8px;text-align:center;width:45px;">ที่</th>
-              <th style="padding:8px;text-align:left;width:125px;">เลขที่บิล</th>
+              <th style="padding:8px;text-align:center;width:42px;">ที่</th>
+              <th style="padding:8px;text-align:left;width:115px;">ประเภท / สถานะ</th>
+              <th style="padding:8px;text-align:left;width:130px;">เลขที่เอกสาร</th>
               <th style="padding:8px;text-align:center;width:65px;">ห้อง</th>
-              <th style="padding:8px;text-align:left;">ชื่อ-นามสกุลผู้พัก</th>
-              <th style="padding:8px;text-align:left;width:120px;">เบอร์โทร</th>
-              <th style="padding:8px;text-align:center;width:100px;">เข้าพัก</th>
-              <th style="padding:8px;text-align:center;width:100px;">กำหนดออก</th>
-              <th style="padding:8px;text-align:center;width:190px;">พิมพ์เอกสาร</th>
+              <th style="padding:8px;text-align:left;">ชื่อ-นามสกุลลูกค้า / เบอร์โทร</th>
+              <th style="padding:8px;text-align:center;width:105px;">วันเข้าพัก / ออก</th>
+              <th style="padding:8px;text-align:right;width:100px;">ยอดรวม (฿)</th>
+              <th style="padding:8px;text-align:center;width:185px;">จัดการ / พิมพ์</th>
             </tr>
           </thead>
           <tbody id="doc-rr3-tbody"></tbody>
@@ -633,46 +648,74 @@ async function renderDocumentsRr3Tab(area) {
     </div>
   `;
 
-  let loadedRows = [];
+  let selectedCategory = 'ALL';
+  let mergedRecords = [];
 
-  async function loadDocList() {
-    const startDate = document.getElementById('doc-start').value;
-    const endDate = document.getElementById('doc-end').value;
-    loadedRows = await window.wnApi.getRr3List({ startDate, endDate });
+  function renderFilteredTable() {
+    const kw = (document.getElementById('doc-quick-search').value || '').trim().toLowerCase();
     const tbody = document.getElementById('doc-rr3-tbody');
 
-    if (!loadedRows || loadedRows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" style="padding:18px;text-align:center;color:#64748b;">ไม่พบรายการเอกสารในช่วงวันที่เลือก</td></tr>`;
+    const filtered = mergedRecords.filter(item => {
+      if (selectedCategory !== 'ALL' && item.category !== selectedCategory) return false;
+      if (!kw) return true;
+      const hay = `${item.doc_number} ${item.customer_name} ${item.customer_phone} ${item.room_code}`.toLowerCase();
+      return hay.includes(kw);
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="padding:20px;text-align:center;color:#64748b;">ไม่พบรายการเอกสารที่ตรงกับเงื่อนไข</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = loadedRows.map((b, idx) => `
-      <tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:8px;text-align:center;">${idx + 1}</td>
-        <td style="padding:8px;"><b>${b.doc_number || '(ยังไม่ล็อกเลข)'}</b></td>
-        <td style="padding:8px;text-align:center;"><b>${b.room_code || '-'}</b></td>
-        <td style="padding:8px;">${b.customer_name}</td>
-        <td style="padding:8px;">${b.customer_phone || '-'}</td>
-        <td style="padding:8px;text-align:center;">${formatThaiDateBE(b.check_in_date)}</td>
-        <td style="padding:8px;text-align:center;">${formatThaiDateBE(b.check_out_date)}</td>
-        <td style="padding:8px;text-align:center;white-space:nowrap;">
-          <button type="button" class="btn-primary btn-reprint-bill" data-id="${b.id}" style="padding:4px 9px;font-size:11.5px;">พิมพ์บิล A5</button>
-          <button type="button" class="btn-secondary btn-reprint-rr3" data-id="${b.id}" style="padding:4px 9px;font-size:11.5px;">ใบ ร.ร. 3</button>
-        </td>
-      </tr>
-    `).join('');
-
-  tbody.querySelectorAll('.btn-reprint-bill').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const id = Number(btn.dataset.id);
-      const res = await window.wnApi.lockAndPrintBill(id);
-      if (res && res.success && (res.bills || res.bill)) {
-        printBillA5Landscape(res.bills || res.bill, systemInfo.settings);
-        loadDocList();
+    tbody.innerHTML = filtered.map((item, idx) => {
+      let badgeHtml = '';
+      if (item.category === 'CUSTOM') {
+        badgeHtml = `<span style="background:#ffedd5;color:#9a3412;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;">นอกระบบ</span>`;
+      } else if (item.status === 'CANCELLED') {
+        badgeHtml = `<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;">ยกเลิกแล้ว</span>`;
+      } else if (item.category === 'BOOKING') {
+        badgeHtml = `<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;">ใบจองรอพัก</span>`;
+      } else {
+        badgeHtml = `<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;">ในระบบ</span>`;
       }
-    });
-  });
 
+      const actionBtns = item.category === 'CUSTOM'
+        ? `<button type="button" class="btn-primary btn-reprint-custom" data-idx="${idx}" style="padding:4px 10px;font-size:11.5px;">พิมพ์บิลแยก A5</button>`
+        : `
+          <button type="button" class="btn-primary btn-reprint-bill" data-id="${item.id}" style="padding:4px 9px;font-size:11.5px;">พิมพ์บิล A5</button>
+          <button type="button" class="btn-secondary btn-reprint-rr3" data-id="${item.id}" style="padding:4px 9px;font-size:11.5px;">ใบ ร.ร. 3</button>
+        `;
+
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0;${item.status === 'CANCELLED' ? 'opacity:0.6;background:#fafafa;' : ''}">
+          <td style="padding:8px;text-align:center;">${idx + 1}</td>
+          <td style="padding:8px;">${badgeHtml}</td>
+          <td style="padding:8px;"><b>${item.doc_number || '(ยังไม่ล็อกเลข)'}</b></td>
+          <td style="padding:8px;text-align:center;"><b>${item.room_code || '-'}</b></td>
+          <td style="padding:8px;">
+            <b>${item.customer_name || '-'}</b>
+            <div style="font-size:11px;color:#64748b;">โทร: ${item.customer_phone || '-'} ${item.staff_name ? `• ผู้ทำรายการ: ${item.staff_name}` : ''}</div>
+          </td>
+          <td style="padding:8px;text-align:center;font-size:12px;">
+            ${formatThaiDateBE(item.check_in_date)}<br/>
+            <span style="color:#64748b;">ถึง ${formatThaiDateBE(item.check_out_date)}</span>
+          </td>
+          <td style="padding:8px;text-align:right;font-weight:700;">${Number(item.grand_total || 0).toLocaleString()}฿</td>
+          <td style="padding:8px;text-align:center;white-space:nowrap;">${actionBtns}</td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('.btn-reprint-bill').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.dataset.id);
+        const res = await window.wnApi.lockAndPrintBill(id);
+        if (res && res.success && (res.bills || res.bill)) {
+          printBillA5Landscape(res.bills || res.bill, systemInfo.settings);
+          loadDocList();
+        }
+      });
+    });
 
     tbody.querySelectorAll('.btn-reprint-rr3').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -684,8 +727,85 @@ async function renderDocumentsRr3Tab(area) {
         }
       });
     });
+
+    tbody.querySelectorAll('.btn-reprint-custom').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = filtered[Number(btn.dataset.idx)];
+        if (!item || !item.rawCustom) return;
+        let parsedItems = [];
+        try { parsedItems = JSON.parse(item.rawCustom.items_json || '[]'); } catch (e) {}
+        if (typeof printCustomStandaloneBill === 'function') {
+          printCustomStandaloneBill(item.rawCustom, parsedItems, systemInfo.settings);
+        }
+      });
+    });
   }
 
+  async function loadDocList() {
+    const startDate = document.getElementById('doc-start').value;
+    const endDate = document.getElementById('doc-end').value;
+
+    let inSystem = [];
+    let customDocs = [];
+    if (window.wnApi.getAllDocuments) {
+      const res = await window.wnApi.getAllDocuments({ startDate, endDate });
+      inSystem = res.inSystem || [];
+      customDocs = res.customDocs || [];
+    } else {
+      inSystem = await window.wnApi.getRr3List({ startDate, endDate });
+      if (window.wnApi.getCustomBills) customDocs = await window.wnApi.getCustomBills();
+    }
+
+    const mappedInSystem = inSystem.map(b => ({
+      id: b.id,
+      category: (b.doc_type === 'BOOKING' || (b.doc_number || '').startsWith('WB-')) ? 'BOOKING' : 'RECEIPT',
+      status: b.status || 'ACTIVE',
+      doc_number: b.doc_number || '',
+      room_code: b.room_code || '-',
+      customer_name: b.customer_name || '',
+      customer_phone: b.customer_phone || '',
+      check_in_date: b.check_in_date || '',
+      check_out_date: b.check_out_date || '',
+      grand_total: Number(b.grand_total || 0),
+      staff_name: b.staff_name || ''
+    }));
+
+    const mappedCustom = customDocs.map(c => ({
+      id: c.id,
+      category: 'CUSTOM',
+      status: 'ACTIVE',
+      doc_number: c.doc_number || '',
+      room_code: 'บิลแยก',
+      customer_name: c.customer_name || '',
+      customer_phone: c.customer_phone || '',
+      check_in_date: c.check_in_date || c.doc_date || '',
+      check_out_date: c.check_out_date || c.doc_date || '',
+      grand_total: Number(c.grand_total || 0),
+      staff_name: c.staff_name || '',
+      rawCustom: c
+    }));
+
+    mergedRecords = [...mappedInSystem, ...mappedCustom];
+
+    document.getElementById('cnt-doc-all').textContent = mergedRecords.length;
+    document.getElementById('cnt-doc-booking').textContent = mappedInSystem.filter(x => x.category === 'BOOKING').length;
+    document.getElementById('cnt-doc-receipt').textContent = mappedInSystem.filter(x => x.category === 'RECEIPT').length;
+    document.getElementById('cnt-doc-custom').textContent = mappedCustom.length;
+
+    renderFilteredTable();
+  }
+
+  area.querySelectorAll('.doc-cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedCategory = btn.dataset.cat;
+      area.querySelectorAll('.doc-cat-btn').forEach(b => {
+        b.className = (b.dataset.cat === selectedCategory) ? 'btn-primary doc-cat-btn' : 'btn-secondary doc-cat-btn';
+      });
+      renderFilteredTable();
+    });
+  });
+
+  document.getElementById('doc-quick-search').addEventListener('input', renderFilteredTable);
   document.getElementById('btn-load-docs').addEventListener('click', loadDocList);
   document.getElementById('btn-print-rr3-all').addEventListener('click', async () => {
     const startDate = document.getElementById('doc-start').value;
@@ -696,4 +816,3 @@ async function renderDocumentsRr3Tab(area) {
 
   await loadDocList();
 }
-
