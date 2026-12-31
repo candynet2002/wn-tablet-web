@@ -294,9 +294,11 @@
       ]);
       return rooms.map((r, idx) => {
         const roomBills = bills.filter(x => x.room_code === r.room_code && (x.checkin_date || '').slice(0, 10) <= todayBiz);
-        const b = roomBills.find(x => !(x.doc_number || '').startsWith('WB-')) || roomBills[0] || null;
+        const isBookingBill = (x) => (x.doc_type === 'BOOKING') || (x.doc_number || '').startsWith('WB-');
+        const b = roomBills.find(x => !isBookingBill(x)) || roomBills[0] || null;
         const rid = r.id || idx + 1;
-        const docType = b ? ((b.doc_number || '').startsWith('WB-') ? 'BOOKING' : 'RECEIPT') : null;
+        const docType = b ? (isBookingBill(b) ? 'BOOKING' : 'RECEIPT') : null;
+        const stdOut = localStorage.getItem('wn_standard_checkout_time') || '12:00';
 
         let displayStatus = (r.status || 'AVAILABLE').trim();
         if (!b && (displayStatus === 'OCCUPIED' || displayStatus === 'RESERVED')) {
@@ -321,7 +323,7 @@
           active_customer_phone: b ? (b.customer_phone || '') : '',
           active_check_in: b ? (b.checkin_date || '') : '',
           active_check_out: b ? (b.checkout_date || '') : '',
-          active_expected_checkout_at: b ? (b.expected_checkout_at || `${b.checkout_date || ''} 12:00:00`) : null,
+          active_expected_checkout_at: b ? (b.expected_checkout_at || `${b.checkout_date || ''} ${stdOut}:00`) : null,
           active_stay_mode: b ? (b.stay_mode || 'OVERNIGHT') : 'OVERNIGHT',
           active_grand_total: b ? Number(b.total_amount || 0) : 0,
           active_paid_amount: b ? Number(b.paid_amount || 0) : 0,
@@ -333,7 +335,7 @@
     getUpcomingBookings: async () => {
       const bills = await sbGet('bookings_bills?status=eq.ACTIVE&order=checkin_date.asc');
       return bills
-        .filter(b => (b.doc_number || '').startsWith('WB-'))
+        .filter(b => b.doc_type === 'BOOKING' || (b.doc_number || '').startsWith('WB-'))
         .map(b => ({
           ...b,
           id: b.local_id || b.id,
