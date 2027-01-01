@@ -458,12 +458,11 @@
       const rooms = await sbGet('rooms?order=room_code.asc');
       const items = data.rooms || data.items || [];
       const enrichedItems = await Promise.all(
-        items.map(async (it, idx) => {
-          const resolvedCode = await resolveRoomCode(rooms, it);
-          const fallbackCode = resolvedCode || (rooms[idx] && rooms[idx].room_code) || '';
-          return { ...it, room_code: fallbackCode };
-        })
+        items.map(async (it) => ({ ...it, room_code: await resolveRoomCode(rooms, it) }))
       );
+      if (enrichedItems.some(it => !it.room_code)) {
+        return { success: false, message: 'ไม่พบรหัสห้องบางรายการ กรุณารีเฟรชผังห้องแล้วลองใหม่' };
+      }
       await queueTabletAction('CREATE_MULTI_BILL', { ...data, items: enrichedItems }, getActiveStaffName('Tablet'));
       for (const it of enrichedItems) {
         if (it.room_code) {
@@ -485,6 +484,18 @@
       };
       await queueTabletAction('CHECKIN_BOOKING', enriched);
       if (roomCode) await patchRoomCloud(roomCode, 'OCCUPIED');
+      return { success: true };
+    },
+
+    cancelBookingBill: async (payload = {}) => {
+      const rooms = await sbGet('rooms?order=room_code.asc');
+      const roomCode = await resolveRoomCode(rooms, payload);
+      await queueTabletAction('CANCEL_BOOKING', {
+        ...payload,
+        room_code: roomCode,
+        bill_id: payload.bill_id ?? payload.billId ?? null
+      });
+      if (roomCode) await patchRoomCloud(roomCode, 'AVAILABLE');
       return { success: true };
     },
 
@@ -896,6 +907,7 @@
     },
 
     getAllAccounts: async () => [],
+    getLedgerEntries: async () => await sbGet('cashflow_ledger?order=local_id.desc&limit=5'),
     getLedgerList: async () => await sbGet('cashflow_ledger?order=local_id.desc&limit=100'),
     addExpenseLedger: async (data) => {
       await queueTabletAction('ADD_EXPENSE', data);
@@ -1064,7 +1076,10 @@
 
     getCustomBills: async () => {
       const rows = await sbGet('custom_documents?order=local_id.desc&limit=200');
-      return rows.map(c => ({ ...c, id: c.local_id || c.id }));
+      const cloud = rows.map(c => ({ ...c, id: c.local_id || c.id }));
+      const local = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]');
+      const localNumbers = new Set(local.map(x => x.doc_number));
+      return [...local, ...cloud.filter(c => !localNumbers.has(c.doc_number))];
     },
     saveCustomBill: async (doc) => {
       const list = JSON.parse(localStorage.getItem('wn_custom_bills') || '[]');

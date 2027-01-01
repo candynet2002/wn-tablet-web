@@ -519,7 +519,8 @@ async function renderRoomGridTab(area) {
       const logs = await window.wnApi.getLedgerEntries({ limit: 5 });
       if (Array.isArray(logs) && logs.length > 0) {
         recentLogsHtml = logs.slice(0, 5).map(l => {
-          const tStr = l.created_at ? String(l.created_at).slice(11, 16) : '';
+          const ts = l.created_at || l.occurred_at;
+          const tStr = ts ? String(ts).slice(11, 16) : '';
           const sign = l.direction === 'OUT' ? '-' : '+';
           const color = l.direction === 'OUT' ? '#dc2626' : '#0f766e';
           return `<div style="padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:11px;line-height:1.3;">
@@ -727,7 +728,7 @@ async function handleRoomCardClick(roomId) {
 
   let actionButtonsHtml = '';
   if (room.status === 'RESERVED' && room.active_bill_id) {
-    const todayIsoModal = new Date().toISOString().slice(0, 10);
+    const todayIsoModal = new Date().toLocaleDateString('sv-SE'); // วันตามเวลาไทย ไม่ใช่ UTC
     actionButtonsHtml = `
       <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:10px;border-radius:8px;margin-bottom:4px;">
         <div style="font-size:12.5px;color:#166534;margin-bottom:6px;">

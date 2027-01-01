@@ -1,424 +1,128 @@
-/* Theme Name: 4. คริสต์มาสพรีเมียม & ซานตาคลอส (Premium Christmas) */
-:root,
-[data-theme="emerald"],
-[data-theme="navy"],
-[data-theme="amber"],
-[data-theme="rose"],
-[data-theme="slate"] {
-  --xmas-red: #dc2626;
-  --xmas-red-bright: #ef4444;
-  --xmas-red-dark: #991b1b;
-  --primary: #15803d;
-  --primary-dark: #14532d;
-  --primary-light: rgba(21, 128, 61, 0.12);
-  --primary-soft: rgba(21, 128, 61, 0.24);
-  --xmas-gold: #f59e0b;
-  --bg-gradient: linear-gradient(135deg, #fee2e2 0%, #f0f9ff 48%, #dcfce7 100%);
-  --glass-bg: rgba(255, 255, 255, 0.76);
-  --glass-strong: rgba(255, 255, 255, 0.92);
-  /* กราฟิกคลื่นหิมะโค้งสูงต่ำ ขาวอมฟ้า 3D */
-  --snow-wave-svg: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 320 26' preserveAspectRatio='none'%3E%3Cpath d='M0,18 C32,6 64,25 104,13 C142,2 176,24 216,12 C254,1 286,21 320,14 L320,0 L0,0 Z' fill='%23bae6fd' opacity='0.85'/%3E%3Cpath d='M0,14 C32,2 64,21 104,9 C142,-1 176,20 216,8 C254,-2 286,17 320,10 L320,0 L0,0 Z' fill='%23ffffff'/%3E%3C/svg%3E");
-  --card-snow-shadow: 0 10px 24px -4px rgba(185, 28, 28, 0.1), 0 4px 10px rgba(14, 165, 233, 0.08);
-  --text-main: #0f172a;
-  --text-muted: #475569;
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: 'Segoe UI', 'Sarabun', sans-serif;
-}
-
-body {
-  background: var(--bg-gradient);
-  background-attachment: fixed;
-  color: var(--text-main);
-  overflow: hidden;
-  position: relative;
-}
-
-/* ================= หิมะตกแบบสุ่มกระจายตัว 2 เลเยอร์ (ไม่เป็นแถว & ทะลุเมาส์) ================= */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  background-image:
-    radial-gradient(4px 4px at 11% 14%, #ffffff 65%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(6px 6px at 27% 63%, #ffffff 70%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(3.5px 3.5px at 43% 28%, #e0f2fe 70%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(5.5px 5.5px at 59% 81%, #ffffff 65%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(4px 4px at 74% 19%, #ffffff 70%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(6.5px 6.5px at 88% 52%, #ffffff 65%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(4.5px 4.5px at 94% 88%, #e0f2fe 70%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(5px 5px at 18% 91%, #ffffff 70%, rgba(186, 230, 253, 0) 100%);
-  background-size: 520px 520px;
-  animation: snowRandomLayer1 19s linear infinite;
-}
-
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9998;
-  background-image:
-    radial-gradient(7px 7px at 8% 37%, rgba(255, 255, 255, 0.95) 55%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(5px 5px at 34% 12%, rgba(255, 255, 255, 0.9) 60%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(8px 8px at 51% 49%, rgba(255, 255, 255, 0.92) 50%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(4.5px 4.5px at 67% 72%, rgba(224, 242, 254, 0.95) 60%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(7.5px 7.5px at 82% 26%, rgba(255, 255, 255, 0.9) 55%, rgba(186, 230, 253, 0) 100%),
-    radial-gradient(5.5px 5.5px at 95% 68%, rgba(255, 255, 255, 0.95) 60%, rgba(186, 230, 253, 0) 100%);
-  background-size: 680px 680px;
-  animation: snowRandomLayer2 28s linear infinite;
-}
-
-@keyframes snowRandomLayer1 {
-  0% { background-position: 0px 0px; }
-  50% { background-position: 35px 260px; }
-  100% { background-position: -15px 520px; }
-}
-
-@keyframes snowRandomLayer2 {
-  0% { background-position: 0px 0px; }
-  50% { background-position: -45px 340px; }
-  100% { background-position: 20px 680px; }
-}
-
-.hidden { display: none !important; }
-
-/* ================= LOGIN คริสต์มาสพรีเมียม ================= */
-.login-overlay {
-  position: fixed; inset: 0; background: var(--bg-gradient);
-  display: flex; align-items: center; justify-content: center; z-index: 1000;
-}
-
-.login-card {
-  position: relative;
-  overflow: hidden;
-  background: var(--glass-strong);
-  backdrop-filter: blur(20px);
-  padding: 44px 42px 36px 42px;
-  border-radius: 28px;
-  width: 420px;
-  border: 2px solid #ffffff;
-  box-shadow: 0 25px 50px rgba(185, 28, 28, 0.16);
-  text-align: center;
-}
-
-.login-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 24px;
-  background-image: var(--snow-wave-svg);
-  background-size: 100% 100%;
-  pointer-events: none;
-}
-
-.app-badge {
-  display: inline-block; background: #fee2e2; color: var(--xmas-red);
-  font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 14px; margin-bottom: 8px;
-}
-
-.login-card h1 { font-size: 24px; font-weight: 800; color: var(--xmas-red-dark); margin-bottom: 4px; }
-.login-card .subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 22px; }
-.form-group { text-align: left; margin-bottom: 16px; }
-.form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-.form-group input {
-  width: 100%; padding: 12px 16px; border: 1.5px solid #cbd5e1; border-radius: 14px;
-  font-size: 14px; background: #fff;
-}
-.form-group input:focus { outline: none; border-color: var(--xmas-red); }
-.error-text { background: #fee2e2; color: #b91c1c; padding: 10px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
-.btn-full { width: 100%; padding: 12px; font-size: 14.5px; }
-.login-hint { margin-top: 16px; font-size: 12px; color: var(--text-muted); }
-
-/* ================= MAIN SHELL & TOP BAR สีแดงคริสต์มาสสดใส ================= */
-.app-shell { display: flex; flex-direction: column; height: 100vh; }
-
-.top-bar {
-  position: relative;
-  height: 62px;
-  margin: 10px 14px 0 14px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 55%, #b91c1c 100%);
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 10px 25px rgba(220, 38, 38, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.45);
-  color: #ffffff;
+/* Theme Name: 4. Wn Modern Resort */
+:root,[data-theme=emerald]{--primary:#0f766e;--primary-dark:#064e3b;--primary-light:#e6f4f1;--accent:#14b8a6}
+[data-theme=navy]{--primary:#1e40af;--primary-dark:#172554;--primary-light:#e8eefc;--accent:#3b82f6}
+[data-theme=amber]{--primary:#b45309;--primary-dark:#5c2e0a;--primary-light:#fdf1df;--accent:#f59e0b}
+[data-theme=rose]{--primary:#be123c;--primary-dark:#6b0f26;--primary-light:#fde8ed;--accent:#f43f5e}
+[data-theme=slate]{--primary:#475569;--primary-dark:#1e293b;--primary-light:#eef2f6;--accent:#94a3b8}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI","Leelawadee UI","Noto Sans Thai",sans-serif;background:#f3f6f8;color:#1e293b;font-size:14px}
+h1,h2,h3{color:var(--primary-dark)}
+.app-shell{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.top-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;color:#fff;background:linear-gradient(110deg,var(--primary-dark),var(--primary));box-shadow:0 4px 14px rgba(15,23,42,.18);z-index:5}
+.brand-area,.top-controls,.theme-picker,.user-pill{display:flex;align-items:center;gap:10px}
+.brand-logo{width:40px;height:40px;border-radius:12px;background:#fff;color:var(--primary-dark);display:grid;place-items:center;font-weight:800}
+.brand-title{font-weight:800;font-size:16px}.brand-sub,.theme-label{font-size:11px;opacity:.75}
+.swatch{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.45);cursor:pointer;padding:0}
+.swatch.active{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.swatch-emerald{background:#10b981}.swatch-navy{background:#3b82f6}.swatch-amber{background:#f59e0b}.swatch-rose{background:#f43f5e}.swatch-slate{background:#94a3b8}
+.user-pill{background:rgba(255,255,255,.14);padding:5px 12px;border-radius:99px;font-weight:700}
+.role-tag{background:#fff;color:var(--primary-dark);border-radius:99px;padding:1px 8px;font-size:10px}
+.middle-container{flex:1;display:flex;min-height:0}
+.sidebar{width:250px;flex-shrink:0;overflow-y:auto;background:#fff;border-right:1px solid #e2e8f0;padding:10px}
+.acc-group{margin-bottom:8px}
+.acc-header{width:100%;display:flex;justify-content:space-between;background:none;border:0;padding:8px 10px;font:800 11.5px inherit;font-family:inherit;color:#64748b;cursor:pointer}
+.acc-body{display:none}.acc-body.open{display:block}
+.menu-item{display:block;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 12px;margin:2px 0;font-family:inherit;font-size:13px;color:#334155;cursor:pointer;transition:background .15s}
+.menu-item:hover{background:var(--primary-light)}
+.menu-item.active-menu{background:var(--primary);color:#fff;font-weight:700}
+.workspace{flex:1;display:flex;flex-direction:column;min-width:0}
+.tab-bar{display:flex;gap:4px;padding:8px 14px 0;overflow-x:auto}
+.tab-item{display:flex;gap:10px;align-items:center;padding:7px 14px;border-radius:10px 10px 0 0;background:#e2e8f0;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.tab-item.active{background:#fff;color:var(--primary-dark);font-weight:700;box-shadow:inset 0 3px var(--primary)}
+.tab-close{font-size:15px;opacity:.6}
+.tab-content-area{flex:1;overflow:auto;background:#fff;margin:0 14px 12px;border-radius:0 12px 12px 12px;padding:16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
+.status-bar{display:flex;justify-content:space-between;padding:5px 16px;font-size:11px;background:var(--primary-dark);color:#dbe7ee}
+.status-left,.status-right{display:flex;gap:8px}
+.split-workspace{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.zone-title,.section-heading{font-weight:800;color:var(--primary-dark);border-left:4px solid var(--accent);padding-left:8px}
+.room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.room-card{border:1px solid #e2e8f0;border-top:4px solid #22c55e;border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.06);transition:transform .15s,box-shadow .15s}
+.room-card:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(15,23,42,.13)}
+.room-card.OCCUPIED{border-top-color:#ef4444;background:#fff7f7}
+.room-card.RESERVED{border-top-color:#eab308;background:#fffcf0}
+.room-card.CLEANING{border-top-color:#94a3b8;background:#f8fafc}
+.room-card-top{display:flex;justify-content:space-between;align-items:center}
+.room-code{font-weight:800;color:var(--primary-dark)}.room-price{font-weight:700;color:var(--primary)}
+.room-type,.room-guest-info{color:#64748b;font-size:11.5px}
+.status-badge{display:inline-block;border-radius:99px;background:#eef2f7;font-weight:700}
+.card-box,.cust-box,.field-box,.remark-box,.sign-box,.multi-room-item{border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff}
+.multi-room-item.selected,.cus-opt-item:hover,.cb-cus-opt:hover{background:var(--primary-light);border-color:var(--primary)}
+.sign-line{border-bottom:1px dotted #64748b;height:32px}
+.form-grid-2,.form-grid-3{display:grid;gap:10px}.form-grid-2{grid-template-columns:1fr 1fr}.form-grid-3{grid-template-columns:repeat(3,1fr)}
+.form-group{margin-bottom:8px}.form-group label{display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#475569}
+input:not([type=checkbox]):not([type=radio]),select,textarea{font-family:inherit;border:1.5px solid #d7dee7;border-radius:9px;padding:7px 10px;background:#fff;color:#1e293b}
+.form-group input,.form-group select,.form-group textarea,.full-width{width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
+.top-bar select{background:transparent!important;border:0!important;color:#fff!important}
+.radio-group{display:flex;gap:8px;flex-wrap:wrap}.radio-pill{border:1.5px solid #d7dee7;border-radius:99px;padding:6px 14px;cursor:pointer}
+.radio-pill:has(input:checked){background:var(--primary-light);border-color:var(--primary);font-weight:700}
+.btn-primary,.btn-secondary,.btn-danger,.btn-outline-light,.btn-edit-user,.btn-add-cart-item,.cb-btn-rm-row{font-family:inherit;border-radius:10px;border:1px solid transparent;padding:8px 14px;font-weight:700;cursor:pointer}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-primary:hover{filter:brightness(1.1)}
+.btn-secondary,.btn-edit-user,.btn-add-cart-item{background:#fff;color:var(--primary-dark);border-color:#cbd5e1}
+.btn-danger,.cb-btn-rm-row{background:#dc2626;color:#fff}
+.btn-outline-light{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+button:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--primary-light);color:var(--primary-dark);text-align:left;padding:8px}td{padding:7px 8px;border-bottom:1px solid #edf1f5}
+.text-center{text-align:center}.text-right{text-align:right}
+.login-wrapper{background:linear-gradient(135deg,var(--primary-dark),var(--primary))}
+.login-card{background:#fff;border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.login-header{text-align:center}
+.error-box{background:#fef2f2;color:#b91c1c;border-radius:8px;padding:8px;margin-bottom:10px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.modal-box{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:560px;max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.hidden{display:none!important}
+@media (max-width:900px){.sidebar{width:190px}.split-workspace,.form-grid-3{grid-template-columns:1fr}.theme-picker,.status-bar{display:none}}
+/* เติมสีปุ่มเลือกประเภท & ป้ายแจ้งเตือนให้ครบใน style004.css */
+.radio-group {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  z-index: 10;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-
-.brand-area { display: flex; align-items: center; gap: 12px; }
-.brand-area::after {
-  content: "🎅🎄";
-  font-size: 24px;
-  margin-left: 6px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
-}
-
-.brand-logo {
-  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
-  color: #fff; padding: 6px 13px; border-radius: 14px; font-weight: 800; font-size: 14px;
-  border: 2px solid #fef08a;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-}
-.brand-title { font-size: 15px; font-weight: 800; color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-.brand-sub { font-size: 11px; color: #fef2f2; }
-
-.top-controls { display: flex; align-items: center; gap: 12px; font-size: 12.5px; }
-.theme-picker {
-  display: flex; align-items: center; gap: 6px;
-  background: rgba(0, 0, 0, 0.18); padding: 5px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25);
-}
-.theme-label { font-size: 11.5px; color: #fff; }
-.swatch { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
-.swatch-emerald { background: #16a34a; }
-.swatch-navy { background: #2563eb; }
-.swatch-amber { background: #f59e0b; }
-.swatch-rose { background: #e11d48; }
-.swatch-slate { background: #475569; }
-
-.user-pill {
-  display: flex; align-items: center; gap: 6px;
-  background: rgba(255, 255, 255, 0.2); padding: 5px 12px; border-radius: 18px; font-weight: 700;
-}
-/* ลูกเล่นสีเขียวต้นสนตัดบนแถบแดง */
-.role-tag {
-  background: #15803d; color: #ffffff; padding: 2px 9px; border-radius: 10px;
-  font-size: 10.5px; border: 1px solid #86efac;
-}
-
-.btn-outline-light {
-  background: #15803d; color: #ffffff; border: 1.5px solid #bbf7d0;
-  padding: 6px 14px; border-radius: 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
-  transition: transform 0.18s;
-}
-.btn-outline-light:hover { background: #166534; transform: translateY(-1px); }
-
-/* ================= MIDDLE CONTAINER & SIDEBAR ================= */
-.middle-container { display: flex; flex: 1; overflow: hidden; padding: 14px; gap: 14px; }
-
-.sidebar {
-  position: relative;
-  width: 252px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(18px);
-  border-radius: 24px;
-  border: 2px solid #ffffff;
-  box-shadow: var(--card-snow-shadow);
-  overflow-y: auto;
-  padding: 24px 12px 14px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* คลื่นหิมะเกาะบนหัวแถบเมนูซ้าย */
-.sidebar::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 22px;
-  background-image: var(--snow-wave-svg);
-  background-size: 100% 100%;
-  pointer-events: none;
-}
-
-/* ต้นสนประดับของขวัญและตุ๊กตาหิมะด้านล่างเมนูซ้าย */
-.sidebar::after {
-  content: "🎄 🎁 ⛄ 🎄";
-  display: block;
-  text-align: center;
-  font-size: 22px;
-  margin-top: auto;
-  padding-top: 12px;
-  letter-spacing: 4px;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.12));
-  pointer-events: none;
-}
-
-.acc-group {
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1.5px solid #ffffff;
-  padding: 4px;
-}
-
-.acc-header {
-  width: 100%; background: transparent; border: none; padding: 10px 12px;
-  font-size: 13px; font-weight: 800; color: var(--xmas-red-dark);
-  display: flex; justify-content: space-between; align-items: center; cursor: pointer;
-}
-.acc-body { display: none; flex-direction: column; gap: 5px; padding: 2px 6px 6px 6px; }
-.acc-body.open { display: flex; }
-
-.menu-item {
-  width: 100%; text-align: left; background: rgba(255, 255, 255, 0.94);
-  border: 1.5px solid #ffffff;
-  padding: 9px 13px; border-radius: 14px; font-size: 13px; font-weight: 600;
-  color: var(--text-main); cursor: pointer;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.05), inset 0 2px 2px #ffffff;
-  transition: all 0.18s;
-}
-.menu-item:hover { transform: translateY(-2px); background: #fff; border-color: #bbf7d0; }
-.menu-item.active-menu {
-  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
-  color: #ffffff;
-  border: 1.5px solid #bbf7d0;
-  box-shadow: 0 6px 14px rgba(21, 128, 61, 0.3);
-}
-
-/* ================= WORKSPACE & การ์ดหิมะนูน 3D ================= */
-.workspace {
-  flex: 1; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--glass-bg); backdrop-filter: blur(18px);
-  border-radius: 26px; border: 2px solid #ffffff; box-shadow: var(--card-snow-shadow);
-  position: relative;
-}
-
-.tab-bar { display: flex; align-items: center; gap: 8px; padding: 12px 18px 8px 18px; border-bottom: 1.5px solid rgba(255,255,255,0.85); overflow-x: auto; min-height: 48px; }
-.tab-item { display: flex; align-items: center; gap: 8px; padding: 7px 15px; background: rgba(255,255,255,0.75); border: 1px solid #fff; border-radius: 14px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
-.tab-item.active { background: #ffffff; color: var(--xmas-red-dark); font-weight: 700; box-shadow: 0 4px 10px rgba(0,0,0,0.06); }
-.tab-close { font-size: 16px; opacity: 0.6; }
-.tab-close:hover { opacity: 1; color: #dc2626; }
-
-.tab-content-area { flex: 1; overflow-y: auto; padding: 18px 22px 48px 22px; }
-
-/* ซานตาคลอสขี่เลื่อนกวางเรนเดียร์มุมขวาล่าง (ทะลุเมาส์ ไม่บังการคลิก) */
-.tab-content-area::after {
-  content: "🎅🛷🦌✨";
-  position: fixed;
-  bottom: 38px;
-  right: 26px;
-  font-size: 26px;
-  opacity: 0.9;
-  pointer-events: none;
-  z-index: 40;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.16));
-}
-
-.card-box {
-  position: relative;
-  overflow: hidden;
-  background: var(--glass-strong);
-  border-radius: 22px;
-  padding: 26px 20px 20px 20px;
-  border: 2px solid #ffffff;
-  box-shadow: var(--card-snow-shadow);
-}
-
-/* หิมะโค้งนูนสูงต่ำเกาะขอบบนของกล่องข้อมูล */
-.card-box::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 20px;
-  background-image: var(--snow-wave-svg);
-  background-size: 100% 100%;
-  pointer-events: none;
-}
-
-.section-heading { font-size: 14.5px; font-weight: 800; color: var(--xmas-red-dark); margin: 10px 0; padding-bottom: 6px; border-bottom: 1.5px dashed #cbd5e1; }
-.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
-.split-workspace { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 20px; align-items: start; }
-
-.field-box { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
-.field-box label { font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
-.field-box input, .field-box select { padding: 9px 13px; border: 1.5px solid #cbd5e1; border-radius: 12px; font-size: 13.5px; background: #fff; }
-
-/* ปุ่มหลักสีเขียวต้นสน & ปุ่มรอง */
-.btn-primary {
-  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
-  color: #fff; border: 1.5px solid #bbf7d0; padding: 9px 18px;
-  border-radius: 14px; font-size: 13.5px; font-weight: 700; cursor: pointer;
-  box-shadow: 0 5px 12px rgba(21, 128, 61, 0.25);
-}
-.btn-primary:hover { transform: translateY(-1px); }
-
-.btn-secondary {
-  background: #ffffff; color: var(--text-main); border: 1.5px solid #cbd5e1;
-  padding: 8px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer;
-}
-.btn-secondary:hover { border-color: #16a34a; color: #15803d; }
-
-.btn-danger {
-  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-  color: #fff; border: 1.5px solid #fecaca; padding: 8px 16px;
-  border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer;
-}
-
-.radio-group { display: flex; gap: 10px; }
-.radio-pill { flex: 1; text-align: center; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 14px; font-size: 13px; font-weight: 700; cursor: pointer; background: #fff; }
-.radio-pill.selected { background: #15803d; color: #fff; border-color: #15803d; }
-
-/* ================= ROOM CARDS หลังคาหิมะโค้งนูนขาวอมฟ้า 3D ================= */
-.zone-title { font-size: 15px; font-weight: 800; color: var(--xmas-red-dark); margin: 18px 0 10px 0; }
-.zone-title::before { content: "🎄 "; }
-.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 16px; }
-
-.room-card {
-  position: relative;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.94);
-  border-radius: 22px;
-  padding: 26px 16px 16px 16px;
-  border: 2px solid #ffffff;
-  box-shadow: var(--card-snow-shadow);
+.radio-pill {
+  padding: 8px 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 600;
+  font-size: 13px;
   cursor: pointer;
-  transition: transform 0.22s;
+  transition: all 0.15s ease;
 }
-.room-card:hover { transform: translateY(-4px); }
-
-/* หลังคาหิมะโค้งไปมา ขาวอมฟ้า 3D บนการ์ดห้องพักทุกห้อง */
-.room-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 22px;
-  background-image: var(--snow-wave-svg);
-  background-size: 100% 100%;
-  pointer-events: none;
+.radio-pill:hover {
+  border-color: var(--primary, #0f766e);
+  background: #f0fdf4;
 }
-
-.room-card.AVAILABLE { background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 45%); }
-.room-card.OCCUPIED { background: linear-gradient(180deg, #fef2f2 0%, #ffffff 45%); }
-.room-card.RESERVED { background: linear-gradient(180deg, #fffbeb 0%, #ffffff 45%); }
-.room-card.CLEANING { background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 45%); }
-
-.room-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.room-code { font-size: 18px; font-weight: 800; }
-.room-price { font-size: 13px; font-weight: 700; color: #15803d; background: #dcfce7; padding: 3px 10px; border-radius: 14px; }
-.room-type { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
-
-.status-badge { display: inline-block; padding: 4px 12px; border-radius: 14px; font-size: 11.5px; font-weight: 700; }
-.AVAILABLE .status-badge { background: #16a34a; color: #fff; }
-.OCCUPIED .status-badge { background: #dc2626; color: #fff; }
-.RESERVED .status-badge { background: #d97706; color: #fff; }
-.CLEANING .status-badge { background: #0284c7; color: #fff; }
-
-.room-guest-info { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; line-height: 1.55; }
-
-/* MODAL & STATUS BAR */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 2000; }
-.modal-box {
-  position: relative; overflow: hidden;
-  background: #ffffff; border-radius: 24px; padding: 28px 24px 24px 24px;
-  width: 92%; max-width: 500px; border: 2px solid #ffffff; box-shadow: 0 25px 50px rgba(0,0,0,0.22);
+.radio-pill.selected {
+  background: var(--primary, #0f766e) !important;
+  color: #ffffff !important;
+  border-color: var(--primary-dark, #064e3b) !important;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28);
 }
-.modal-box::before {
-  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 22px;
-  background-image: var(--snow-wave-svg); background-size: 100% 100%; pointer-events: none;
+.badge-unpaid-room {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 10px;
+  font-weight: 800;
 }
-
-.status-bar {
-  height: 28px; margin: 0 14px 8px 14px; border-radius: 14px;
-  background: var(--glass-strong); border: 1.5px solid #ffffff;
-  color: var(--text-muted); font-size: 11.5px; font-weight: 600;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+.alert-banner-overdue {
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 4px;
+  text-align: center;
 }
-.status-left, .status-right { display: flex; align-items: center; gap: 8px; }
+.alert-banner-soon {
+  background: #f59e0b;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 4px;
+  text-align: center;
+}
