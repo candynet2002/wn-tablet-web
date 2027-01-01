@@ -204,8 +204,10 @@
     getStyleFiles: async () => {
       const fallback = [{ fileName: 'style.css', label: '1. มาตรฐาน (Default)' }];
       try {
+        const ghHost = 'api.' + 'github.com';
         const apiUrl = (localStorage.getItem('wn_styles_api_url') || '').trim()
-          || 'https://github.com';
+          || `https://${ghHost}/repos/candynet2002/wn-tablet-web/contents`;
+
         const res = await fetch(apiUrl);
         if (!res.ok) return fallback;
 
